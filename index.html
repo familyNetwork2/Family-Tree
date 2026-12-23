@@ -534,6 +534,37 @@ body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:h
     line-height:1.25;
   }
 }
+
+/* ===== Single-section focus and reliable back navigation ===== */
+.app-back-btn {
+  display:none;
+  flex:0 0 auto;
+  min-height:42px;
+  padding:8px 14px;
+  border:1px solid rgba(255,255,255,.45);
+  border-radius:11px;
+  color:#fff;
+  background:rgba(255,255,255,.18);
+  font:700 14px 'Noto Sans Bengali',sans-serif;
+  cursor:pointer;
+}
+body.view-focus .app-back-btn { display:inline-flex; align-items:center; justify-content:center; }
+body.view-focus .nav-btns { display:none !important; }
+body.view-focus header { justify-content:flex-start; }
+body.view-focus header h1 { margin-right:auto; }
+body.view-focus .layout { min-height:0; }
+body.view-focus #main { width:100%; }
+body.view-focus .view:not(.active) { display:none !important; }
+@media (max-width:768px) {
+  body.view-focus header { position:sticky; top:0; z-index:150; flex-direction:row; align-items:center; }
+  body.view-focus header h1 { width:auto; flex:1 1 auto; font-size:15px; }
+  body.view-focus .app-back-btn { min-height:42px; padding:8px 12px; font-size:13px; }
+  body.view-focus .layout { display:flex; flex-direction:column; height:calc(100dvh - 64px); min-height:0; padding:0; }
+  body.view-focus #sidebar { display:none !important; }
+  body.view-focus #main { display:block !important; min-height:0; height:100%; border-radius:0; }
+  body.view-focus .view { overflow:auto; }
+  body.view-focus .page { padding:18px 14px 28px; }
+}
 </style>
 </head>
 <body>
@@ -542,6 +573,7 @@ body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:h
 
 <header>
   <h1>🌳 বংশপরম্পরা <span style="font-size:10px; opacity:.8">Ultimate</span></h1>
+  <button id="appBackBtn" class="app-back-btn" type="button" onclick="goBackToMenu()" aria-label="মূল মেনুতে ফিরে যান">← ফিরে যান</button>
   <div class="nav-btns">
     <button id="btnTree" class="active" onclick="switchView('tree')"><span class="nav-icon" aria-hidden="true">🌲</span><span class="nav-label">ট্রি</span></button>
     <button id="btnAddPerson" onclick="switchView('add')"><span class="nav-icon" aria-hidden="true">👤➕</span><span class="nav-label">নতুন যোগ</span></button>
@@ -1924,8 +1956,11 @@ async function resetAll() {
 }
 
 /* ============ View Switch ============ */
-function switchView(view) {
+function switchView(view, fromHistory = false) {
   if (!document.body.classList.contains('authenticated')) return showAuthModal();
+  if (view === 'admin' && !isAppAdmin) { toast('অ্যাডমিন অনুমতি নেই'); return switchView('tree'); }
+  const validViews = ['tree','add','timeline','birthday','stats','story','map','quiz','admin'];
+  if (!validViews.includes(view)) view = 'tree';
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const el = document.getElementById(view + 'View');
   if (el) el.classList.add('active');
@@ -1933,13 +1968,14 @@ function switchView(view) {
     const b = document.getElementById('btn' + n);
     if (b) b.classList.toggle('active', view === n.toLowerCase().replace('person',''));
   });
-  if (view === 'admin' && !isAppAdmin) { toast('অ্যাডমিন অনুমতি নেই'); return switchView('tree'); }
   const isTree = view === 'tree';
   const isAdd = view === 'add';
+  document.body.classList.toggle('view-focus', !isTree);
   document.getElementById('sidebar').style.display = (isTree || isAdd) ? '' : 'none';
   document.getElementById('main').style.display = isAdd ? 'none' : '';
   document.querySelector('.layout').classList.toggle('add-mode', isAdd);
   document.getElementById('searchBar').style.display = isTree ? 'flex' : 'none';
+  if (!fromHistory && history.pushState) history.pushState({ appView:view }, '', '#view=' + view);
   if (isTree) renderTree();
   else if (view === 'timeline') renderTimeline();
   else if (view === 'birthday') renderBirthday();
@@ -1950,6 +1986,14 @@ function switchView(view) {
   else if (view === 'admin') document.getElementById('adminStatus').textContent = 'অ্যাডমিন হিসেবে প্রবেশ করেছেন।';
   if (isAdd) { document.getElementById('fName').focus(); }
 }
+function goBackToMenu() {
+  switchView('tree');
+}
+window.addEventListener('popstate', event => {
+  const view = event.state && event.state.appView;
+  if (view) switchView(view, true);
+  else if (document.body.classList.contains('view-focus')) switchView('tree', true);
+});
 
 /* ============ Utils ============ */
 function escapeHtml(s) {
