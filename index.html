@@ -473,6 +473,7 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
   <h1>🌳 বংশপরম্পরা <span style="font-size:10px; opacity:.8">Ultimate</span></h1>
   <div class="nav-btns">
     <button id="btnTree" class="active" onclick="switchView('tree')"><span class="nav-icon" aria-hidden="true">🌲</span><span class="nav-label">ট্রি</span></button>
+    <button id="btnAddPerson" onclick="document.getElementById('sidebar').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>document.getElementById('fName').focus(),350)"><span class="nav-icon" aria-hidden="true">👤➕</span><span class="nav-label">নতুন যোগ</span></button>
     <button onclick="authenticateUser()"><span class="nav-icon" aria-hidden="true">🔐</span><span class="nav-label">লগইন</span></button>
     <button onclick="signOutUser()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">লগআউট</span></button>
     <button id="btnTimeline" onclick="switchView('timeline')"><span class="nav-icon" aria-hidden="true">📅</span><span class="nav-label">টাইমলাইন</span></button>
@@ -500,7 +501,7 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
 
 <div class="layout">
   <aside id="sidebar">
-    <h3>➕ নতুন ব্যক্তি</h3>
+    <h3>👤➕ নতুন যোগ</h3>
     <label>নাম *</label><input id="fName">
     <label>ডাকনাম</label><input id="fNickname">
     <label>লিঙ্গ</label>
