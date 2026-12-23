@@ -404,6 +404,65 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
 
+
+/* App-style navigation: compact desktop, icon grid on phones */
+.nav-btns { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.nav-btns button { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.nav-icon { font-size:17px; line-height:1; }
+.nav-label { font-size:11px; line-height:1.2; }
+@media (min-width:769px) {
+  .nav-btns { flex:1 1 65%; justify-content:flex-end; }
+  .nav-btns button { min-height:36px; padding:7px 10px; }
+  header { align-items:center; }
+}
+@media (max-width:768px) {
+  header { display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:10px 12px 12px; }
+  header h1 { width:100%; font-size:16px; }
+  .nav-btns {
+    display:grid !important;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:9px;
+    width:100%;
+    max-height:none;
+    overflow:visible;
+    padding:4px 0 2px;
+  }
+  .nav-btns button {
+    width:100%;
+    min-width:0;
+    min-height:66px;
+    padding:8px 3px 7px;
+    border-radius:13px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:5px;
+    white-space:normal;
+    box-shadow:0 3px 0 rgba(8,35,85,.24),0 5px 10px rgba(8,35,85,.10);
+  }
+  .nav-btns button .nav-icon { font-size:22px; }
+  .nav-btns button .nav-label {
+    display:block;
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:10px;
+    font-weight:600;
+    line-height:1.15;
+  }
+  .nav-btns button.active { transform:translateY(-1px); }
+  .nav-btns button:active { transform:translateY(2px); }
+}
+@media (max-width:340px) {
+  .nav-btns { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .nav-btns button { min-height:62px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nav-btns button { transition:none !important; }
+}
+
 </style>
 </head>
 <body>
@@ -413,27 +472,27 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
 <header>
   <h1>🌳 বংশপরম্পরা <span style="font-size:10px; opacity:.8">Ultimate</span></h1>
   <div class="nav-btns">
-    <button id="btnTree" class="active" onclick="switchView('tree')">🌲 ট্রি</button>
-    <button onclick="authenticateUser()">🔐 লগইন</button>
-    <button onclick="signOutUser()">↪ লগআউট</button>
-    <button id="btnTimeline" onclick="switchView('timeline')">📅 টাইমলাইন</button>
-    <button id="btnBirthday" onclick="switchView('birthday')">🎂 জন্মদিন</button>
-    <button id="btnStats" onclick="switchView('stats')">📊 পরিসংখ্যান</button>
-    <button id="btnStory" onclick="switchView('story')">📖 গল্প</button>
-    <button id="btnMap" onclick="switchView('map')">🗺️ ম্যাপ</button>
-    <button id="btnQuiz" onclick="switchView('quiz')">🎓 কুইজ</button>
-    <button onclick="toggleRelation()">🔍 সম্পর্ক</button>
-    <button onclick="openMeSelector()">🧭 আমি কে?</button>
-    <button onclick="openFontCtrl()">🔠</button>
-    <button onclick="openThemeCtrl()">🎨</button>
-    <button onclick="window.print()">🖨️</button>
-    <button onclick="exportPNG()">🖼️ PNG</button>
-    <button onclick="exportPDF()">📄 PDF</button>
-    <button onclick="exportBooklet()">📖 পুস্তিকা</button>
-    <button onclick="backupJSON()">💾 ব্যাকআপ</button>
-    <button onclick="document.getElementById('restoreFile').click()">📤 রিস্টোর</button>
-    <button onclick="document.getElementById('csvFile').click()">📥 CSV</button>
-    <button onclick="toggleDark()">🌙</button>
+    <button id="btnTree" class="active" onclick="switchView('tree')"><span class="nav-icon" aria-hidden="true">🌲</span><span class="nav-label">ট্রি</span></button>
+    <button onclick="authenticateUser()"><span class="nav-icon" aria-hidden="true">🔐</span><span class="nav-label">লগইন</span></button>
+    <button onclick="signOutUser()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">লগআউট</span></button>
+    <button id="btnTimeline" onclick="switchView('timeline')"><span class="nav-icon" aria-hidden="true">📅</span><span class="nav-label">টাইমলাইন</span></button>
+    <button id="btnBirthday" onclick="switchView('birthday')"><span class="nav-icon" aria-hidden="true">🎂</span><span class="nav-label">জন্মদিন</span></button>
+    <button id="btnStats" onclick="switchView('stats')"><span class="nav-icon" aria-hidden="true">📊</span><span class="nav-label">পরিসংখ্যান</span></button>
+    <button id="btnStory" onclick="switchView('story')"><span class="nav-icon" aria-hidden="true">📖</span><span class="nav-label">গল্প</span></button>
+    <button id="btnMap" onclick="switchView('map')"><span class="nav-icon" aria-hidden="true">🗺️</span><span class="nav-label">ম্যাপ</span></button>
+    <button id="btnQuiz" onclick="switchView('quiz')"><span class="nav-icon" aria-hidden="true">🎓</span><span class="nav-label">কুইজ</span></button>
+    <button onclick="toggleRelation()"><span class="nav-icon" aria-hidden="true">🔍</span><span class="nav-label">সম্পর্ক</span></button>
+    <button onclick="openMeSelector()"><span class="nav-icon" aria-hidden="true">🧭</span><span class="nav-label">আমি কে?</span></button>
+    <button onclick="openFontCtrl()"><span class="nav-icon" aria-hidden="true">🔠</span><span class="nav-label">ফন্ট</span></button>
+    <button onclick="openThemeCtrl()"><span class="nav-icon" aria-hidden="true">🎨</span><span class="nav-label">থিম</span></button>
+    <button onclick="window.print()"><span class="nav-icon" aria-hidden="true">🖨️</span><span class="nav-label">প্রিন্ট</span></button>
+    <button onclick="exportPNG()"><span class="nav-icon" aria-hidden="true">🖼️</span><span class="nav-label">PNG</span></button>
+    <button onclick="exportPDF()"><span class="nav-icon" aria-hidden="true">📄</span><span class="nav-label">PDF</span></button>
+    <button onclick="exportBooklet()"><span class="nav-icon" aria-hidden="true">📖</span><span class="nav-label">পুস্তিকা</span></button>
+    <button onclick="backupJSON()"><span class="nav-icon" aria-hidden="true">💾</span><span class="nav-label">ব্যাকআপ</span></button>
+    <button onclick="document.getElementById('restoreFile').click()"><span class="nav-icon" aria-hidden="true">📤</span><span class="nav-label">রিস্টোর</span></button>
+    <button onclick="document.getElementById('csvFile').click()"><span class="nav-icon" aria-hidden="true">📥</span><span class="nav-label">CSV</span></button>
+    <button onclick="toggleDark()"><span class="nav-icon" aria-hidden="true">🌙</span><span class="nav-label">ডার্ক মোড</span></button>
     <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreJSON(event)">
     <input type="file" id="csvFile" accept=".csv,.xlsx" style="display:none" onchange="importCSV(event)">
   </div>
