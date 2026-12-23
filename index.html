@@ -504,10 +504,35 @@ body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:h
 }
 
 
-/* ===== Icon label readability increase ===== */
-.nav-btns button, .nav-btns select { font-size:13px !important; }
+/* ===== Larger, clearer navigation labels ===== */
+.nav-btns button, .nav-btns select {
+  font-size:14px !important;
+  font-weight:700;
+}
+.nav-btns .nav-label {
+  font-size:14px !important;
+  font-weight:700;
+  line-height:1.3;
+  letter-spacing:.1px;
+}
+.nav-btns .nav-icon { font-size:21px; }
 @media (max-width:768px) {
-  .nav-btns button, .nav-btns select { font-size:13px !important; padding:8px 12px; min-height:40px; }
+  .nav-btns button, .nav-btns select {
+    min-height:76px;
+    padding:9px 4px;
+  }
+  .nav-btns button .nav-icon { font-size:25px; }
+  .nav-btns button .nav-label {
+    display:block;
+    max-width:100%;
+    overflow:visible;
+    text-overflow:clip;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    font-size:13px !important;
+    font-weight:700;
+    line-height:1.25;
+  }
 }
 </style>
 </head>
