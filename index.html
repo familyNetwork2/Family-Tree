@@ -1985,7 +1985,7 @@ function switchView(view, fromHistory = false) {
   const isTree = view === 'tree';
   const isAdd = view === 'add';
   document.body.classList.toggle('view-focus', !isTree);
-  document.getElementById('sidebar').style.display = (isTree || isAdd) ? '' : 'none';
+  document.getElementById('sidebar').style.display = isAdd ? '' : 'none';
   document.getElementById('main').style.display = isAdd ? 'none' : '';
   document.querySelector('.layout').classList.toggle('add-mode', isAdd);
   document.getElementById('searchBar').style.display = isTree ? 'flex' : 'none';
