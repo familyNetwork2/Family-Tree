@@ -837,8 +837,10 @@ function setAuthenticatedUI(session) {
   document.getElementById('accountLabel').textContent = session?.user?.email || session?.user?.phone || '';
   if (session) {
     document.getElementById('authModal').classList.remove('active');
-    setTimeout(() => openPinGate(), 0);
+    const unlockedFor = sessionStorage.getItem('appPinUnlockedFor');
+    if (unlockedFor !== session.user.id) setTimeout(() => openPinGate(), 0);
   } else {
+    sessionStorage.removeItem('appPinUnlockedFor');
     isAppAdmin = false;
     document.getElementById('btnAdmin').style.display = 'none';
     document.getElementById('pinModal').classList.remove('active');
@@ -938,6 +940,8 @@ async function submitAppPin(event) {
     if (error) throw error;
     if (!data) { msg.textContent = 'PIN সঠিক নয় অথবা সাময়িকভাবে লক হয়েছে।'; return; }
     document.getElementById('pinModal').classList.remove('active');
+    const { data: currentSession } = await supabaseClient.auth.getSession();
+    if (currentSession?.session?.user?.id) sessionStorage.setItem('appPinUnlockedFor', currentSession.session.user.id);
     document.body.classList.add('authenticated');
     const { data: admin, error: adminError } = await supabaseClient.rpc('is_app_admin');
     if (adminError) throw adminError;
@@ -1221,14 +1225,18 @@ function buildHierarchy() {
 }
 
 function renderTree() {
-  const svg = d3.select('#treeSvg'); svg.selectAll('*').remove();
+  const svgEl = document.getElementById('treeSvg');
+  const svg = d3.select(svgEl);
+  svg.selectAll('*').remove();
   if (!people.length) {
-    svg.append('text').attr('x', 50).attr('y', 80).attr('fill', '#a0aec0')
-      .style('font-size', '15px').text('👈 প্রথম ব্যক্তি যোগ করুন');
+    svg.attr('viewBox', '0 0 900 500').attr('preserveAspectRatio', 'xMidYMid meet');
+    svg.append('text').attr('x', 40).attr('y', 70).attr('fill', '#718096')
+      .style('font-size', '18px').text('👈 প্রথম ব্যক্তি যোগ করুন');
     return;
   }
   const width = Math.max(1300, people.length * 170);
   const height = Math.max(800, people.length * 90);
+  svg.attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMin meet');
   const g = svg.append('g');
   const treeLayout = d3.tree().size([width - 200, height - 180]);
   const rootNode = d3.hierarchy(buildHierarchy());
@@ -1240,6 +1248,7 @@ function renderTree() {
 
   g.selectAll('.link').data(rootNode.links()).enter().append('path')
     .attr('class', d => 'link' + (lineageSet.has(d.target.data.id) && lineageSet.has(d.source.data.id) ? ' lineage' : ''))
+    .attr('fill', 'none').attr('stroke', '#a0aec0').attr('stroke-width', 2)
     .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
 
   const nodes = g.selectAll('.node').data(rootNode.descendants().filter(d => !d.data.virtual))
@@ -1253,34 +1262,28 @@ function renderTree() {
     })
     .attr('transform', d => `translate(${d.x},${d.y})`)
     .style('cursor', 'pointer')
-    .style('opacity', 0)
     .on('click', (evt, d) => openEdit(d.data.id));
 
-  nodes.transition().duration(500).style('opacity', 1);
-
   nodes.append('circle').attr('r', 26)
-    .attr('fill', d => d.data.gender === 'female' ? '#fbb6ce' : '#90cdf4')
-    .attr('stroke', '#4a5568').attr('stroke-width', 1.5);
+    .attr('fill', d => d.data.deathDate ? (d.data.gender === 'female' ? '#e9d8fd' : '#e2e8f0') : (d.data.gender === 'female' ? '#fbb6ce' : '#90cdf4'))
+    .attr('stroke', '#4a5568').attr('stroke-width', 1.5)
+    .attr('stroke-dasharray', d => d.data.deathDate ? '3,2' : null);
 
   nodes.append('text').attr('text-anchor', 'middle').attr('dy', 5)
     .style('font-size', '16px').style('font-weight', 'bold').style('fill', '#2d3748')
     .text(d => (d.data.name || '?').charAt(0));
 
   nodes.append('text').attr('text-anchor', 'middle').attr('dy', 44)
-    .style('font-size', '11px').style('font-weight', '600').style('fill', 'var(--text)')
-    .text(d => d.data.name.length > 16 ? d.data.name.slice(0, 14) + '…' : d.data.name);
+    .style('font-size', '11px').style('font-weight', '600').style('fill', '#1a202c')
+    .text(d => (d.data.name || '').length > 16 ? d.data.name.slice(0, 14) + '…' : d.data.name);
 
   nodes.append('text').attr('text-anchor', 'middle').attr('dy', 57)
-    .style('font-size', '9px').style('fill', 'var(--muted)')
+    .style('font-size', '9px').style('fill', '#718096')
     .text(d => {
       const b = d.data.birthDate ? d.data.birthDate.slice(0, 4) : '';
       const m = d.data.deathDate ? '–' + d.data.deathDate.slice(0, 4) : '';
       return b || m ? b + m : '';
     });
-
-  nodes.filter(d => d.data.deathDate).select('circle')
-    .attr('fill', d => d.data.gender === 'female' ? '#e9d8fd' : '#e2e8f0')
-    .attr('stroke-dasharray', '3,2');
 
   zoomBehavior = d3.zoom().scaleExtent([0.3, 2.5]).on('zoom', evt => g.attr('transform', evt.transform));
   svg.call(zoomBehavior);
@@ -1845,56 +1848,67 @@ function importCSV(e) {
 }
 
 /* ============ PNG / PDF / Booklet ============ */
-async function exportPNG() {
+async function createTreeExportCanvas() {
   const svg = document.querySelector('#treeSvg');
-  if (!svg || !people.length) { toast('আগে ট্রি তৈরি করুন'); return; }
+  if (!svg || !people.length) throw new Error('ট্রিতে কোনো সদস্য নেই');
+  await new Promise(resolve => setTimeout(resolve, 550));
   const clone = svg.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  const bbox = svg.getBoundingClientRect();
-  clone.setAttribute('width', bbox.width); clone.setAttribute('height', bbox.height);
+  const vb = (svg.getAttribute('viewBox') || '0 0 1300 800').split(/[,\\s]+/).map(Number);
+  const logicalWidth = Math.max(1, vb[2] || 1300);
+  const logicalHeight = Math.max(1, vb[3] || 800);
+  const scale = Math.min(2, 3200 / logicalWidth, 2400 / logicalHeight);
+  const pixelWidth = Math.max(1200, Math.round(logicalWidth * scale));
+  const pixelHeight = Math.max(800, Math.round(logicalHeight * scale));
+  clone.setAttribute('viewBox', `0 0 ${logicalWidth} ${logicalHeight}`);
+  clone.setAttribute('width', pixelWidth);
+  clone.setAttribute('height', pixelHeight);
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = '.link{fill:none;stroke:#a0aec0;stroke-width:2}.link.lineage{stroke:#d69e2e;stroke-width:4}.node text{font-family:Arial,sans-serif}.node circle{stroke:#4a5568;stroke-width:1.5}';
+  clone.insertBefore(style, clone.firstChild);
   const svgStr = new XMLSerializer().serializeToString(clone);
-  const blob = new Blob([svgStr], { type: 'image/svg+xml' });
-  const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
+  const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('ট্রি ছবি তৈরি করা যায়নি'));
+      img.src = url;
+    });
     const canvas = document.createElement('canvas');
-    canvas.width = img.width * 2; canvas.height = img.height * 2;
+    canvas.width = pixelWidth; canvas.height = pixelHeight;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fafbfc'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(url);
-    const a = document.createElement('a');
-    a.download = 'family-tree.png'; a.href = canvas.toDataURL('image/png'); a.click();
-  };
-  img.src = url;
-}
-async function exportPDF() {
-  const svg = document.querySelector('#treeSvg');
-  if (!svg || !people.length) { toast('আগে ট্রি তৈরি করুন'); return; }
-  const clone = svg.cloneNode(true);
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  const bbox = svg.getBoundingClientRect();
-  clone.setAttribute('width', bbox.width); clone.setAttribute('height', bbox.height);
-  const svgStr = new XMLSerializer().serializeToString(clone);
-  const blob = new Blob([svgStr], { type: 'image/svg+xml' });
-  const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = img.width * 2; canvas.height = img.height * 2;
-    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas চালু করা যায়নি');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function exportPNG() {
+  try {
+    const canvas = await createTreeExportCanvas();
+    const a = document.createElement('a');
+    a.download = 'family-tree.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    toast('PNG ডাউনলোড শুরু হয়েছে');
+  } catch (e) { toast(e.message || 'PNG তৈরি করা যায়নি'); }
+}
+async function exportPDF() {
+  try {
+    const canvas = await createTreeExportCanvas();
+    if (!window.jspdf?.jsPDF) throw new Error('PDF লাইব্রেরি লোড হয়নি');
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF('landscape', 'mm', 'a4');
     const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
-    const ratio = Math.min((pw - 10) / img.width, (ph - 20) / img.height);
-    const w = img.width * ratio, h = img.height * ratio;
+    const margin = 8;
+    const ratio = Math.min((pw - margin * 2) / canvas.width, (ph - 24) / canvas.height);
+    const w = canvas.width * ratio, h = canvas.height * ratio;
     pdf.setFontSize(14); pdf.text('Family Tree', pw / 2, 10, { align: 'center' });
-    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pw - w) / 2, 15, w, h);
-    pdf.save('family-tree.pdf'); URL.revokeObjectURL(url);
-  };
-  img.src = url;
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pw - w) / 2, 17, w, h);
+    pdf.save('family-tree.pdf');
+    toast('PDF ডাউনলোড শুরু হয়েছে');
+  } catch (e) { toast(e.message || 'PDF তৈরি করা যায়নি'); }
 }
 async function exportBooklet() {
   if (!people.length) { toast('কোনো সদস্য নেই'); return; }
