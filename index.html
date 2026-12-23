@@ -463,6 +463,45 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
   .nav-btns button { transition:none !important; }
 }
 
+
+/* ===== Desktop workspace + single-feature focus + auth gate ===== */
+body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:hidden; }
+.auth-gate { z-index:1200; }
+.auth-gate.active { display:flex; }
+.auth-card { max-width:430px; padding:30px; border-radius:24px; text-align:left; }
+.auth-mark { width:58px;height:58px;display:grid;place-items:center;margin:0 auto 12px;border-radius:18px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));font-size:30px;box-shadow:0 8px 18px rgba(25,70,140,.22); }
+.auth-card h3 { text-align:center;font-size:22px;margin:0 0 5px; }
+.auth-subtitle { text-align:center;color:var(--muted);font-size:13px;margin:0 0 18px; }
+.auth-card label { display:block;margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--muted); }
+.auth-card input { width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);font:inherit; }
+.auth-submit { width:100%;min-height:46px;margin-top:16px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:white;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 4px 0 var(--primary-dark),0 8px 16px rgba(30,65,120,.16); }
+.auth-submit:disabled { opacity:.65;cursor:wait; }
+.auth-switch { display:block;width:100%;border:0;background:transparent;color:var(--primary);font:inherit;font-weight:700;padding:12px 4px 0;cursor:pointer; }
+.auth-message { min-height:20px;color:var(--danger);font-size:12px;text-align:center;overflow-wrap:anywhere; }
+.account-label { color:white;font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9;padding:0 5px; }
+@media (min-width:769px) {
+  header { display:flex;align-items:center;flex-wrap:nowrap;min-height:76px;padding:12px 22px; }
+  header h1 { flex:0 0 auto;font-size:20px; }
+  .nav-btns { flex:1;justify-content:flex-end;align-content:center;gap:7px; }
+  .nav-btns button { min-height:42px;padding:7px 10px;border-radius:12px; }
+  .layout { height:calc(100dvh - 76px);min-height:600px;display:flex;gap:16px;padding:16px; }
+  #sidebar { width:clamp(300px,25vw,370px);max-height:100%;overflow-y:auto;border:1px solid var(--border);border-radius:18px;box-shadow:var(--ui-shadow); }
+  #main { border:1px solid var(--border);border-radius:18px;box-shadow:var(--ui-shadow);background:var(--card); }
+  .layout.add-mode { display:block;max-width:900px;margin:0 auto;height:auto;min-height:calc(100dvh - 110px); }
+  .layout.add-mode #sidebar { width:100%;max-height:none; }
+  .layout.add-mode #main { display:none; }
+  .view { border-radius:18px; }
+  .page { max-width:1180px;margin:0 auto;padding:78px 28px 30px; }
+  #map { height:min(62vh,650px); }
+}
+@media (max-width:768px) {
+  body:not(.authenticated) header, body:not(.authenticated) .layout { display:none; }
+  .auth-card { padding:22px 18px; }
+  .account-label { display:none; }
+  .layout.add-mode { display:block; }
+  .layout.add-mode #sidebar { display:block!important; }
+}
+
 </style>
 </head>
 <body>
@@ -473,9 +512,10 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
   <h1>🌳 বংশপরম্পরা <span style="font-size:10px; opacity:.8">Ultimate</span></h1>
   <div class="nav-btns">
     <button id="btnTree" class="active" onclick="switchView('tree')"><span class="nav-icon" aria-hidden="true">🌲</span><span class="nav-label">ট্রি</span></button>
-    <button id="btnAddPerson" onclick="document.getElementById('sidebar').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>document.getElementById('fName').focus(),350)"><span class="nav-icon" aria-hidden="true">👤➕</span><span class="nav-label">নতুন যোগ</span></button>
-    <button onclick="authenticateUser()"><span class="nav-icon" aria-hidden="true">🔐</span><span class="nav-label">লগইন</span></button>
-    <button onclick="signOutUser()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">লগআউট</span></button>
+    <button id="btnAddPerson" onclick="switchView('add')"><span class="nav-icon" aria-hidden="true">👤➕</span><span class="nav-label">নতুন যোগ</span></button>
+    <button id="btnLogin" onclick="authenticateUser()"><span class="nav-icon" aria-hidden="true">🔐</span><span class="nav-label">লগইন</span></button>
+    <button id="btnLogout" style="display:none" onclick="signOutUser()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">লগআউট</span></button>
+    <span id="accountLabel" class="account-label"></span>
     <button id="btnTimeline" onclick="switchView('timeline')"><span class="nav-icon" aria-hidden="true">📅</span><span class="nav-label">টাইমলাইন</span></button>
     <button id="btnBirthday" onclick="switchView('birthday')"><span class="nav-icon" aria-hidden="true">🎂</span><span class="nav-label">জন্মদিন</span></button>
     <button id="btnStats" onclick="switchView('stats')"><span class="nav-icon" aria-hidden="true">📊</span><span class="nav-label">পরিসংখ্যান</span></button>
@@ -663,6 +703,20 @@ body.dark .modal, body.dark #searchBar { background:color-mix(in srgb,var(--card
   </div>
 </div>
 
+<div class="modal-bg auth-gate" id="authModal">
+  <div class="modal auth-card">
+    <div class="auth-mark">🌳</div>
+    <h3 id="authTitle">🔐 লগইন করুন</h3>
+    <p class="auth-subtitle">বংশপরম্পরা ব্যবহার করতে আপনার অ্যাকাউন্টে প্রবেশ করুন।</p>
+    <form onsubmit="submitAuth(event)">
+      <label for="authEmail">ইমেইল</label><input id="authEmail" type="email" autocomplete="email" required placeholder="name@example.com">
+      <label for="authPassword">পাসওয়ার্ড</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="কমপক্ষে ৬ অক্ষর">
+      <button class="auth-submit" id="authSubmit" type="submit">লগইন</button>
+    </form>
+    <p id="authMessage" class="auth-message" role="status"></p>
+    <button class="auth-switch" id="authSwitch" type="button" onclick="setAuthMode(authMode==='login'?'signup':'login')">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -682,23 +736,67 @@ const supabaseClient = supabaseReady ? window.supabase.createClient(SUPABASE_URL
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 }) : null;
 
-async function authenticateUser() {
-  if (!supabaseReady) return toast('প্রথমে Supabase কনফিগারেশন যোগ করুন');
-  const email = prompt('আপনার ইমেইল ঠিকানা:'); if (!email) return;
-  const password = prompt('পাসওয়ার্ড (নতুন হলে Sign up-ও চেষ্টা হবে):'); if (!password) return;
-  let result = await supabaseClient.auth.signInWithPassword({ email, password });
-  if (result.error && /invalid login credentials/i.test(result.error.message)) {
-    const create = confirm('লগইন ব্যর্থ। এই ইমেইলে নতুন অ্যাকাউন্ট তৈরি করবেন?');
-    if (create) result = await supabaseClient.auth.signUp({ email, password });
+let authMode = 'login';
+function showAuthModal() {
+  document.getElementById('authModal').classList.add('active');
+  document.getElementById('authEmail').focus();
+}
+function setAuthenticatedUI(session) {
+  document.body.classList.toggle('authenticated', !!session);
+  document.getElementById('btnLogin').style.display = session ? 'none' : '';
+  document.getElementById('btnLogout').style.display = session ? '' : 'none';
+  document.getElementById('accountLabel').textContent = session?.user?.email || '';
+  if (!session) {
+    people = []; stories = []; renderAll();
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('treeView').classList.add('active');
+    document.getElementById('sidebar').style.display = 'none';
   }
-  if (result.error) return toast('অথেন্টিকেশন ব্যর্থ: ' + result.error.message);
-  toast('অ্যাকাউন্ট সংযুক্ত হয়েছে'); await loadPeople(); await loadStories(); renderStories();
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  document.getElementById('authTitle').textContent = mode === 'login' ? '🔐 লগইন করুন' : '📝 নতুন অ্যাকাউন্ট';
+  document.getElementById('authSubmit').textContent = mode === 'login' ? 'লগইন' : 'অ্যাকাউন্ট তৈরি';
+  document.getElementById('authSwitch').textContent = mode === 'login' ? 'নতুন অ্যাকাউন্ট তৈরি করুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন';
+  document.getElementById('authMessage').textContent = '';
+}
+async function authenticateUser() {
+  if (!supabaseReady) return toast('Supabase সংযোগ প্রস্তুত নয়');
+  showAuthModal();
+}
+async function submitAuth(event) {
+  event.preventDefault();
+  if (!supabaseReady) return;
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const button = document.getElementById('authSubmit');
+  const message = document.getElementById('authMessage');
+  if (password.length < 6) { message.textContent = 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'; return; }
+  button.disabled = true; message.textContent = 'অনুগ্রহ করে অপেক্ষা করুন...';
+  try {
+    const result = authMode === 'login'
+      ? await supabaseClient.auth.signInWithPassword({ email, password })
+      : await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+    if (result.error) throw result.error;
+    if (authMode === 'signup' && !result.data.session) {
+      message.textContent = 'নিবন্ধন হয়েছে। ইমেইলে পাঠানো নিশ্চিতকরণ লিংকে ক্লিক করে তারপর লগইন করুন।';
+      return;
+    }
+    document.getElementById('authModal').classList.remove('active');
+    message.textContent = '';
+    toast('সফলভাবে লগইন হয়েছে');
+    await loadPeople(); await loadStories(); renderAll();
+  } catch (error) {
+    message.textContent = error.message || 'লগইন করা যায়নি। তথ্য যাচাই করুন।';
+  } finally { button.disabled = false; }
 }
 async function signOutUser() {
   if (!supabaseReady) return;
   const { error } = await supabaseClient.auth.signOut();
   if (error) return toast(error.message);
-  people = []; stories = []; renderAll(); toast('লগআউট হয়েছে');
+  setAuthenticatedUI(null);
+  showAuthModal();
+  toast('লগআউট হয়েছে');
 }
 
 /* ============ State ============ */
@@ -1701,21 +1799,28 @@ async function resetAll() {
 
 /* ============ View Switch ============ */
 function switchView(view) {
+  if (!document.body.classList.contains('authenticated')) return showAuthModal();
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const el = document.getElementById(view + 'View');
   if (el) el.classList.add('active');
-  ['Tree','Timeline','Birthday','Stats','Story','Map','Quiz'].forEach(n => {
+  ['Tree','Timeline','Birthday','Stats','Story','Map','Quiz','AddPerson'].forEach(n => {
     const b = document.getElementById('btn' + n);
-    if (b) b.classList.toggle('active', view === n.toLowerCase());
+    if (b) b.classList.toggle('active', view === n.toLowerCase().replace('person',''));
   });
-  document.getElementById('searchBar').style.display = view === 'tree' ? 'flex' : 'none';
-  if (view === 'tree') renderTree();
+  const isTree = view === 'tree';
+  const isAdd = view === 'add';
+  document.getElementById('sidebar').style.display = (isTree || isAdd) ? '' : 'none';
+  document.getElementById('main').style.display = isAdd ? 'none' : '';
+  document.querySelector('.layout').classList.toggle('add-mode', isAdd);
+  document.getElementById('searchBar').style.display = isTree ? 'flex' : 'none';
+  if (isTree) renderTree();
   else if (view === 'timeline') renderTimeline();
   else if (view === 'birthday') renderBirthday();
   else if (view === 'stats') renderStats();
   else if (view === 'story') renderStories();
   else if (view === 'map') renderMap();
   else if (view === 'quiz') renderQuiz();
+  if (isAdd) { document.getElementById('fName').focus(); }
 }
 
 /* ============ Utils ============ */
@@ -1746,21 +1851,28 @@ window.addEventListener('hashchange', handleHash);
 async function init() {
   const loading = document.getElementById('loading');
   try {
-    if (!supabaseReady) { toast('Supabase সংযোগ প্রস্তুত নেই'); return; }
-    await loadPeople();
-    await loadStories();
-    renderStories();
-    handleHash();
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
-      if (session) { loadPeople(); loadStories().then(renderStories); }
-      else { people = []; stories = []; renderAll(); }
+    if (!supabaseReady) { toast('Supabase সংযোগ প্রস্তুত নয়'); showAuthModal(); return; }
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    setAuthenticatedUI(data.session);
+    if (data.session) {
+      await loadPeople(); await loadStories(); renderAll(); handleHash();
+    } else {
+      setAuthMode('login'); showAuthModal();
+    }
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      setAuthenticatedUI(session);
+      if (session && event !== 'INITIAL_SESSION') {
+        loadPeople(); loadStories().then(renderStories);
+        document.getElementById('authModal').classList.remove('active');
+      }
+      if (!session && event === 'SIGNED_OUT') showAuthModal();
     });
   } catch (err) {
     console.error('App initialization failed:', err);
     toast('অ্যাপ চালু করতে সমস্যা হয়েছে: ' + (err.message || err));
-  } finally {
-    loading?.classList.add('hide');
-  }
+    showAuthModal();
+  } finally { loading?.classList.add('hide'); }
 }
 init();
 
