@@ -523,6 +523,7 @@ body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:h
     <button id="btnStory" onclick="switchView('story')"><span class="nav-icon" aria-hidden="true">📖</span><span class="nav-label">গল্প</span></button>
     <button id="btnMap" onclick="switchView('map')"><span class="nav-icon" aria-hidden="true">🗺️</span><span class="nav-label">ম্যাপ</span></button>
     <button id="btnQuiz" onclick="switchView('quiz')"><span class="nav-icon" aria-hidden="true">🎓</span><span class="nav-label">কুইজ</span></button>
+    <button id="btnAdmin" style="display:none" onclick="switchView('admin')"><span class="nav-icon" aria-hidden="true">🛡️</span><span class="nav-label">অ্যাডমিন</span></button>
     <button onclick="toggleRelation()"><span class="nav-icon" aria-hidden="true">🔍</span><span class="nav-label">সম্পর্ক</span></button>
     <button onclick="openMeSelector()"><span class="nav-icon" aria-hidden="true">🧭</span><span class="nav-label">আমি কে?</span></button>
     <button onclick="openFontCtrl()"><span class="nav-icon" aria-hidden="true">🔠</span><span class="nav-label">ফন্ট</span></button>
@@ -601,6 +602,12 @@ body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:h
     <div id="quizView" class="view"><div class="page">
       <h2 style="text-align:center">🎓 বংশ কুইজ</h2>
       <div id="quizContent"></div>
+    </div></div>
+    <div id="adminView" class="view"><div class="page">
+      <h2>🛡️ অ্যাডমিন প্যানেল</h2>
+      <div class="card"><h4>অ্যাডমিন অ্যাক্সেস</h4><p>এই প্যানেল কেবল ডাটাবেজে অনুমোদিত অ্যাডমিন অ্যাকাউন্টে দেখা যাবে। সাধারণ ব্যবহারকারী নিজের ভূমিকা পরিবর্তন করতে পারবেন না।</p></div>
+      <div class="card"><h4>অ্যাকাউন্ট ও নিরাপত্তা</h4><p>প্রথম অ্যাডমিনকে Supabase Auth-এ অ্যাকাউন্ট তৈরি করার পর সার্ভার-সাইডে অনুমোদন করতে হবে। নম্বর যাচাই ছাড়া কাউকে স্বয়ংক্রিয় অ্যাডমিন করা হয় না।</p></div>
+      <div id="adminStatus" class="card">অ্যাডমিন যাচাই চলছে...</div>
     </div></div>
 
     <div id="relationBox" class="relation-box" style="position:absolute; bottom:8px; right:8px; display:none; max-width:300px; z-index:20;">
@@ -708,14 +715,28 @@ body:not(.authenticated) header, body:not(.authenticated) .layout { visibility:h
   <div class="modal auth-card">
     <div class="auth-mark">🌳</div>
     <h3 id="authTitle">🔐 লগইন করুন</h3>
-    <p class="auth-subtitle">বংশপরম্পরা ব্যবহার করতে আপনার অ্যাকাউন্টে প্রবেশ করুন।</p>
+    <p class="auth-subtitle">মোবাইল নম্বর অথবা ইমেইল দিয়ে প্রবেশ করুন। OTP ছাড়া মোবাইল লগইন চালাতে Supabase Phone provider-এ confirmation বন্ধ থাকতে হবে।</p>
     <form onsubmit="submitAuth(event)">
-      <label for="authEmail">ইমেইল</label><input id="authEmail" type="email" autocomplete="email" required placeholder="name@example.com">
-      <label for="authPassword">পাসওয়ার্ড</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="কমপক্ষে ৬ অক্ষর">
+      <label for="authIdentity">মোবাইল নম্বর / ইমেইল</label><input id="authIdentity" type="text" autocomplete="username" required placeholder="01XXXXXXXXX অথবা name@example.com">
+      <label for="authPassword">অ্যাকাউন্ট পাসওয়ার্ড</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="কমপক্ষে ৬ অক্ষর">
       <button class="auth-submit" id="authSubmit" type="submit">লগইন</button>
     </form>
     <p id="authMessage" class="auth-message" role="status"></p>
     <button class="auth-switch" id="authSwitch" type="button" onclick="setAuthMode(authMode==='login'?'signup':'login')">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+  </div>
+</div>
+<div class="modal-bg" id="pinModal" style="z-index:1300">
+  <div class="modal auth-card">
+    <div class="auth-mark">🔢</div>
+    <h3 id="pinTitle">৪ সংখ্যার PIN</h3>
+    <p class="auth-subtitle" id="pinSubtitle">অ্যাপ সুরক্ষিত রাখতে ৪ সংখ্যার PIN সেট করুন।</p>
+    <form onsubmit="submitAppPin(event)">
+      <label for="appPin">৪ সংখ্যার PIN</label>
+      <input id="appPin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" minlength="4" required placeholder="••••">
+      <button class="auth-submit" id="pinSubmit" type="submit">PIN সংরক্ষণ</button>
+    </form>
+    <p id="pinMessage" class="auth-message" role="status"></p>
+    <button class="auth-switch" type="button" onclick="signOutUser()">লগআউট</button>
   </div>
 </div>
 <div id="toast"></div>
@@ -738,16 +759,26 @@ const supabaseClient = supabaseReady ? window.supabase.createClient(SUPABASE_URL
 }) : null;
 
 let authMode = 'login';
+let pinMode = 'set';
+let isAppAdmin = false;
+let pinGateBusy = false;
+
 function showAuthModal() {
   document.getElementById('authModal').classList.add('active');
-  document.getElementById('authEmail').focus();
+  document.getElementById('authIdentity').focus();
 }
 function setAuthenticatedUI(session) {
   document.body.classList.toggle('authenticated', !!session);
   document.getElementById('btnLogin').style.display = session ? 'none' : '';
   document.getElementById('btnLogout').style.display = session ? '' : 'none';
-  document.getElementById('accountLabel').textContent = session?.user?.email || '';
-  if (!session) {
+  document.getElementById('accountLabel').textContent = session?.user?.email || session?.user?.phone || '';
+  if (session) {
+    document.getElementById('authModal').classList.remove('active');
+    openPinGate();
+  } else {
+    isAppAdmin = false;
+    document.getElementById('btnAdmin').style.display = 'none';
+    document.getElementById('pinModal').classList.remove('active');
     people = []; stories = []; renderAll();
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById('treeView').classList.add('active');
@@ -760,6 +791,14 @@ function setAuthMode(mode) {
   document.getElementById('authSubmit').textContent = mode === 'login' ? 'লগইন' : 'অ্যাকাউন্ট তৈরি';
   document.getElementById('authSwitch').textContent = mode === 'login' ? 'নতুন অ্যাকাউন্ট তৈরি করুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন';
   document.getElementById('authMessage').textContent = '';
+  document.getElementById('authPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+}
+function normalizePhone(value) {
+  let p = String(value).replace(/[\s()-]/g, '');
+  if (/^01[0-9]{9}$/.test(p)) return '+88' + p;
+  if (/^8801[0-9]{9}$/.test(p)) return '+' + p;
+  if (/^\+8801[0-9]{9}$/.test(p)) return p;
+  return null;
 }
 async function authenticateUser() {
   if (!supabaseReady) return toast('Supabase সংযোগ প্রস্তুত নয়');
@@ -768,28 +807,84 @@ async function authenticateUser() {
 async function submitAuth(event) {
   event.preventDefault();
   if (!supabaseReady) return;
-  const email = document.getElementById('authEmail').value.trim();
+  const identity = document.getElementById('authIdentity').value.trim();
   const password = document.getElementById('authPassword').value;
   const button = document.getElementById('authSubmit');
   const message = document.getElementById('authMessage');
-  if (password.length < 6) { message.textContent = 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'; return; }
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity);
+  const phone = isEmail ? null : normalizePhone(identity);
+  if (!isEmail && !phone) { message.textContent = 'সঠিক ইমেইল অথবা বাংলাদেশের ১১ সংখ্যার মোবাইল নম্বর দিন।'; return; }
+  if (password.length < 6) { message.textContent = 'অ্যাকাউন্ট পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'; return; }
   button.disabled = true; message.textContent = 'অনুগ্রহ করে অপেক্ষা করুন...';
   try {
-    const result = authMode === 'login'
-      ? await supabaseClient.auth.signInWithPassword({ email, password })
-      : await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+    let result;
+    if (authMode === 'login') {
+      result = await supabaseClient.auth.signInWithPassword(isEmail ? { email: identity, password } : { phone, password });
+    } else {
+      result = await supabaseClient.auth.signUp(isEmail
+        ? { email: identity, password, options: { emailRedirectTo: location.origin } }
+        : { phone, password });
+    }
     if (result.error) throw result.error;
     if (authMode === 'signup' && !result.data.session) {
-      message.textContent = 'নিবন্ধন হয়েছে। ইমেইলে পাঠানো নিশ্চিতকরণ লিংকে ক্লিক করে তারপর লগইন করুন।';
+      message.textContent = isEmail
+        ? 'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলে নিশ্চিতকরণ লিংক এলে সেটি খুলে লগইন করুন।'
+        : 'ফোন অ্যাকাউন্ট তৈরি হয়েছে, তবে Supabase-এ Phone provider চালু এবং Phone confirmation বন্ধ আছে কি না পরীক্ষা করুন।';
       return;
     }
     document.getElementById('authModal').classList.remove('active');
     message.textContent = '';
-    toast('সফলভাবে লগইন হয়েছে');
-    await loadPeople(); await loadStories(); renderAll();
+    if (result.data.session) {
+      setAuthenticatedUI(result.data.session);
+      toast('অ্যাকাউন্টে প্রবেশ সফল');
+    }
   } catch (error) {
     message.textContent = error.message || 'লগইন করা যায়নি। তথ্য যাচাই করুন।';
   } finally { button.disabled = false; }
+}
+async function openPinGate() {
+  if (!supabaseReady || pinGateBusy) return;
+  pinGateBusy = true;
+  try {
+    const { data: hasPin, error } = await supabaseClient.rpc('has_app_pin');
+    if (error) throw error;
+    pinMode = hasPin ? 'verify' : 'set';
+    document.getElementById('pinTitle').textContent = hasPin ? '🔐 PIN দিন' : '🔢 ৪ সংখ্যার PIN তৈরি করুন';
+    document.getElementById('pinSubtitle').textContent = hasPin
+      ? 'অ্যাপ খুলতে আপনার ৪ সংখ্যার PIN লিখুন।'
+      : 'প্রথমবার প্রবেশের জন্য নিজের ৪ সংখ্যার PIN সেট করুন।';
+    document.getElementById('pinSubmit').textContent = hasPin ? 'অ্যাপ খুলুন' : 'PIN সংরক্ষণ';
+    document.getElementById('appPin').value = '';
+    document.getElementById('pinMessage').textContent = '';
+    document.getElementById('pinModal').classList.add('active');
+    document.getElementById('appPin').focus();
+  } catch (e) {
+    document.getElementById('pinMessage').textContent = 'PIN যাচাই সেবা চালু করা যায়নি: ' + (e.message || '');
+    document.getElementById('pinModal').classList.add('active');
+  } finally { pinGateBusy = false; }
+}
+async function submitAppPin(event) {
+  event.preventDefault();
+  const pin = document.getElementById('appPin').value;
+  const msg = document.getElementById('pinMessage');
+  const btn = document.getElementById('pinSubmit');
+  if (!/^[0-9]{4}$/.test(pin)) { msg.textContent = 'ঠিক ৪টি সংখ্যা লিখুন।'; return; }
+  btn.disabled = true; msg.textContent = 'যাচাই হচ্ছে...';
+  try {
+    const { data, error } = await supabaseClient.rpc(pinMode === 'set' ? 'set_app_pin' : 'verify_app_pin', { p_pin: pin });
+    if (error) throw error;
+    if (!data) { msg.textContent = 'PIN সঠিক নয় অথবা সাময়িকভাবে লক হয়েছে।'; return; }
+    document.getElementById('pinModal').classList.remove('active');
+    document.body.classList.add('authenticated');
+    const { data: admin, error: adminError } = await supabaseClient.rpc('is_app_admin');
+    if (adminError) throw adminError;
+    isAppAdmin = !!admin;
+    document.getElementById('btnAdmin').style.display = isAppAdmin ? '' : 'none';
+    await loadPeople(); await loadStories(); renderAll();
+    toast(pinMode === 'set' ? 'PIN সেট হয়েছে' : 'স্বাগতম');
+  } catch (e) {
+    msg.textContent = e.message || 'PIN যাচাই করা যায়নি।';
+  } finally { btn.disabled = false; }
 }
 async function signOutUser() {
   if (!supabaseReady) return;
@@ -799,7 +894,6 @@ async function signOutUser() {
   showAuthModal();
   toast('লগআউট হয়েছে');
 }
-
 /* ============ State ============ */
 let people = [];
 let stories = [];
@@ -1804,10 +1898,11 @@ function switchView(view) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const el = document.getElementById(view + 'View');
   if (el) el.classList.add('active');
-  ['Tree','Timeline','Birthday','Stats','Story','Map','Quiz','AddPerson'].forEach(n => {
+  ['Tree','Timeline','Birthday','Stats','Story','Map','Quiz','AddPerson','Admin'].forEach(n => {
     const b = document.getElementById('btn' + n);
     if (b) b.classList.toggle('active', view === n.toLowerCase().replace('person',''));
   });
+  if (view === 'admin' && !isAppAdmin) { toast('অ্যাডমিন অনুমতি নেই'); return switchView('tree'); }
   const isTree = view === 'tree';
   const isAdd = view === 'add';
   document.getElementById('sidebar').style.display = (isTree || isAdd) ? '' : 'none';
@@ -1821,6 +1916,7 @@ function switchView(view) {
   else if (view === 'story') renderStories();
   else if (view === 'map') renderMap();
   else if (view === 'quiz') renderQuiz();
+  else if (view === 'admin') document.getElementById('adminStatus').textContent = 'অ্যাডমিন হিসেবে প্রবেশ করেছেন।';
   if (isAdd) { document.getElementById('fName').focus(); }
 }
 
