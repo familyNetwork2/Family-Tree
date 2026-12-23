@@ -774,7 +774,7 @@ function setAuthenticatedUI(session) {
   document.getElementById('accountLabel').textContent = session?.user?.email || session?.user?.phone || '';
   if (session) {
     document.getElementById('authModal').classList.remove('active');
-    openPinGate();
+    setTimeout(() => openPinGate(), 0);
   } else {
     isAppAdmin = false;
     document.getElementById('btnAdmin').style.display = 'none';
