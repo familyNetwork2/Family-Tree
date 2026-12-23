@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>বংশপরম্পরা Ultimate | Family Tree</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f0f4f8; --card: #ffffff; --text: #1a202c;
+    --muted: #718096; --primary: #2c7be5; --primary-dark: #1a5bb8;
+    --border: #e2e8f0; --danger: #e53e3e; --success: #38a169;
+    --font-scale: 1;
+  }
+  body.dark { --bg:#1a202c; --card:#2d3748; --text:#f7fafc; --muted:#a0aec0; --border:#4a5568; }
+  body.theme-green { --primary:#38a169; --primary-dark:#2f855a; }
+  body.theme-brown { --primary:#8b5e3c; --primary-dark:#6b4423; }
+  body.theme-pink { --primary:#d53f8c; --primary-dark:#b83280; }
+  body { font-family:'Noto Sans Bengali',sans-serif; font-size:calc(14px * var(--font-scale));
+    margin:0; padding:0; background:var(--bg); color:var(--text); transition:background .3s; }
+  header { background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+    color:white; padding:8px 14px; display:flex; align-items:center;
+    justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15);
+    position:sticky; top:0; z-index:100; flex-wrap:wrap; gap:5px; }
+  header h1 { margin:0; font-size:16px; }
+  .nav-btns { display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+  .nav-btns button, .nav-btns select { background:rgba(255,255,255,.2); color:white;
+    border:1px solid rgba(255,255,255,.4); padding:4px 8px; border-radius:5px;
+    cursor:pointer; font-size:11px; font-family:inherit; }
+  .nav-btns button:hover { background:rgba(255,255,255,.35); }
+  .nav-btns button.active { background:white; color:var(--primary); font-weight:bold; }
+  .nav-btns select option { color:#1a202c; }
+  .layout { display:flex; height:calc(100vh - 46px); }
+  #sidebar { width:320px; background:var(--card); padding:12px; overflow-y:auto;
+    border-right:1px solid var(--border); flex-shrink:0; }
+  #sidebar h3 { margin:0 0 6px; font-size:13px; color:var(--primary); }
+  #sidebar label { display:block; font-size:11px; color:var(--muted); margin-top:5px; }
+  #sidebar input, #sidebar select, #sidebar textarea { width:100%; padding:5px 7px; margin-top:2px;
+    border:1px solid var(--border); border-radius:5px; font-family:inherit;
+    font-size:calc(12px * var(--font-scale)); background:var(--bg); color:var(--text); }
+  #sidebar textarea { resize:vertical; min-height:45px; }
+  #sidebar button { width:100%; padding:7px; margin-top:7px; background:var(--primary);
+    color:white; border:none; border-radius:6px; cursor:pointer; font-weight:600;
+    font-family:inherit; font-size:calc(12.5px * var(--font-scale)); }
+  #sidebar button:hover { background:var(--primary-dark); }
+  #sidebar button.danger { background:var(--danger); }
+  #sidebar button.secondary { background:#718096; }
+  .divider { height:1px; background:var(--border); margin:10px 0; }
+  #main { flex:1; position:relative; overflow:hidden; background:var(--bg); }
+  #searchBar { position:absolute; top:8px; left:8px; z-index:10; background:var(--card);
+    border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.1); padding:4px; display:flex; gap:4px; }
+  #searchBar input { border:none; padding:5px 8px; width:190px; font-family:inherit;
+    font-size:12px; outline:none; background:transparent; color:var(--text); }
+  #searchBar button { background:var(--primary); color:white; border:none; padding:5px 9px;
+    border-radius:5px; cursor:pointer; font-family:inherit; font-size:11px; }
+  .view { position:absolute; top:0; left:0; width:100%; height:100%; display:none; overflow:auto; }
+  .view.active { display:block; }
+  .node circle { cursor:pointer; transition:stroke .2s; }
+  .node circle:hover { stroke:var(--primary); stroke-width:3px; }
+  .node.highlight circle { stroke:#f6ad55; stroke-width:4px; }
+  .node.me circle { stroke:#38a169; stroke-width:5px; }
+  .node.ancestor circle { stroke:#d69e2e; stroke-width:4px; }
+  .node.descendant circle { stroke:#38a169; stroke-width:4px; }
+  .node text { pointer-events:none; user-select:none; }
+  .link { fill:none; stroke:#cbd5e0; stroke-width:2; }
+  .link.lineage { stroke:#f6ad55; stroke-width:4; }
+  #legend { position:absolute; bottom:8px; left:8px; background:var(--card);
+    border-radius:8px; padding:6px 10px; box-shadow:0 2px 8px rgba(0,0,0,.1);
+    font-size:10px; display:flex; gap:8px; flex-wrap:wrap; z-index:10; }
+  .legend-item { display:flex; align-items:center; gap:3px; }
+  .legend-dot { width:12px; height:12px; border-radius:50%; border:1px solid #666; }
+  .page { padding:65px 16px 16px; }
+  .page h2 { margin-top:0; color:var(--primary); font-size:18px; }
+  .card { background:var(--card); border-radius:8px; padding:12px; margin-bottom:8px;
+    box-shadow:0 1px 3px rgba(0,0,0,.08); border-left:4px solid var(--primary); }
+  .card.female { border-left-color:#ed64a6; }
+  .card.dead { opacity:.75; border-left-color:#a0aec0; }
+  .card h4 { margin:0 0 4px; font-size:14px; }
+  .card small { color:var(--muted); font-size:11px; }
+  .card p { margin:5px 0 0; font-size:12.5px; }
+  .card .tags { margin-top:5px; display:flex; flex-wrap:wrap; gap:3px; }
+  .tag { background:var(--primary); color:white; padding:1px 6px; border-radius:10px; font-size:10px; }
+  .badge { background:#f6ad55; color:#2d3748; padding:1px 6px; border-radius:10px;
+    font-size:10px; font-weight:bold; }
+  .bday-section { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .bday-box { background:var(--card); border-radius:8px; padding:10px;
+    box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .bday-box h3 { margin:0 0 6px; font-size:12px; }
+  .bday-box .item { padding:3px 0; font-size:12px; border-bottom:1px dashed var(--border); }
+  .bday-box .item:last-child { border:none; }
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:8px; margin-bottom:16px; }
+  .stat-box { background:var(--card); border-radius:8px; padding:12px; text-align:center;
+    box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .stat-num { font-size:22px; font-weight:bold; color:var(--primary); }
+  .stat-label { font-size:11px; color:var(--muted); margin-top:2px; }
+  .modal-bg { position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:200; }
+  .modal-bg.active { display:flex; }
+  .modal { background:var(--card); border-radius:10px; padding:16px; width:92%; max-width:560px;
+    max-height:92vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+  .modal h3 { margin:0 0 8px; font-size:16px; }
+  .modal label { display:block; font-size:11px; color:var(--muted); margin-top:6px; }
+  .modal input, .modal select, .modal textarea { width:100%; padding:6px; margin:2px 0 6px;
+    border:1px solid var(--border); border-radius:5px; font-family:inherit; font-size:12.5px;
+    background:var(--bg); color:var(--text); }
+  .modal textarea { min-height:55px; resize:vertical; }
+  .modal .modal-btns { display:flex; gap:5px; margin-top:8px; flex-wrap:wrap; }
+  .modal .modal-btns button { flex:1; min-width:80px; padding:8px; border:none; border-radius:6px;
+    cursor:pointer; font-family:inherit; font-weight:600; font-size:12px; }
+  .modal .modal-btns button.save { background:var(--primary); color:white; }
+  .modal .modal-btns button.cancel { background:#e2e8f0; color:#1a202c; }
+  .modal .modal-btns button.del { background:var(--danger); color:white; }
+  .modal .modal-btns button.voice { background:#805ad5; color:white; }
+  .modal .modal-btns button.qr { background:#38a169; color:white; }
+  .modal .modal-btns button.copy { background:#3182ce; color:white; }
+  .photo-preview { width:80px; height:80px; border-radius:50%; object-fit:cover;
+    border:2px solid var(--primary); margin:6px auto; display:block; }
+  .relation-box { background:var(--card); border-radius:8px; padding:10px; font-size:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.15); }
+  .relation-box select { width:100%; padding:4px; margin-bottom:4px; font-family:inherit; font-size:12px; }
+  .relation-box .result { font-weight:bold; margin-top:5px; }
+  .voice-controls { display:flex; gap:5px; align-items:center; margin-top:6px; flex-wrap:wrap; }
+  .voice-btn { background:#805ad5; color:white; border:none; padding:6px 10px;
+    border-radius:6px; cursor:pointer; font-size:11px; font-family:inherit; }
+  .voice-btn.recording { background:#e53e3e; animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.6; } }
+  .quiz-box { background:var(--card); border-radius:10px; padding:14px; max-width:480px;
+    margin:16px auto; box-shadow:0 2px 8px rgba(0,0,0,.1); }
+  .quiz-box h3 { margin-top:0; color:var(--primary); font-size:15px; }
+  .quiz-q { font-size:14px; margin:8px 0; font-weight:600; }
+  .quiz-opt { display:block; width:100%; padding:9px; margin:5px 0; background:var(--bg);
+    border:1px solid var(--border); border-radius:6px; cursor:pointer; font-family:inherit;
+    font-size:12px; text-align:left; color:var(--text); }
+  .quiz-opt:hover { background:var(--primary); color:white; }
+  .quiz-opt.correct { background:#38a169; color:white; }
+  .quiz-opt.wrong { background:#e53e3e; color:white; }
+  .quiz-score { text-align:center; font-size:13px; margin-top:8px; }
+  .story-toolbar { margin-bottom:10px; display:flex; gap:5px; flex-wrap:wrap; }
+  .story-toolbar button { background:var(--primary); color:white; border:none;
+    padding:6px 10px; border-radius:6px; cursor:pointer; font-family:inherit; font-size:12px; }
+  .story-item { background:var(--card); border-radius:8px; padding:10px; margin-bottom:6px;
+    box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .story-item h4 { margin:0 0 3px; color:var(--primary); font-size:14px; }
+  .story-item .story-meta { font-size:10px; color:var(--muted); }
+  .qr-container { text-align:center; padding:8px; }
+  #map { height:500px; border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,.1); }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#2d3748; color:white; padding:10px 18px; border-radius:8px;
+    font-size:13px; z-index:500; opacity:0; transition:opacity .3s; pointer-events:none; }
+  #toast.show { opacity:1; }
+  .event-item { display:flex; gap:8px; padding:5px 0; border-bottom:1px dashed var(--border); font-size:12px; }
+  .event-date { color:var(--primary); font-weight:bold; min-width:70px; }
+  #loading { position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(255,255,255,.9); display:flex; align-items:center; justify-content:center;
+    z-index:999; font-size:16px; color:var(--primary); font-weight:bold; }
+  #loading.hide { display:none; }
+  @media (max-width:768px) {
+    header { position:sticky; }
+    .layout { flex-direction:column; height:auto; min-height:calc(100vh - 46px); }
+    #sidebar { width:100%; max-height:40vh; border-right:none; border-bottom:1px solid var(--border); }
+    #main { flex:1; min-height:52vh; }
+    #searchBar input { width:120px; }
+    header h1 { font-size:13px; }
+    .nav-btns button, .nav-btns select { padding:3px 6px; font-size:10px; }
+    .bday-section { grid-template-columns:1fr; }
+  }
+  @media print {
+    header, #sidebar, #searchBar, #legend, .nav-btns, #relationBox { display:none !important; }
+    .layout { height:auto; }
+    .view { position:static; display:block !important; }
+    body { background:white; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">⏳ ডেটা লোড হচ্ছে...</div>
+
+<header>
+  <h1>🌳 বংশপরম্পরা <span style="font-size:10px; opacity:.8">Ultimate</span></h1>
+  <div class="nav-btns">
+    <button id="btnTree" class="active" onclick="switchView('tree')">🌲 ট্রি</button>
+    <button onclick="authenticateUser()">🔐 লগইন</button>
+    <button onclick="signOutUser()">↪ লগআউট</button>
+    <button id="btnTimeline" onclick="switchView('timeline')">📅 টাইমলাইন</button>
+    <button id="btnBirthday" onclick="switchView('birthday')">🎂 জন্মদিন</button>
+    <button id="btnStats" onclick="switchView('stats')">📊 পরিসংখ্যান</button>
+    <button id="btnStory" onclick="switchView('story')">📖 গল্প</button>
+    <button id="btnMap" onclick="switchView('map')">🗺️ ম্যাপ</button>
+    <button id="btnQuiz" onclick="switchView('quiz')">🎓 কুইজ</button>
+    <button onclick="toggleRelation()">🔍 সম্পর্ক</button>
+    <button onclick="openMeSelector()">🧭 আমি কে?</button>
+    <button onclick="openFontCtrl()">🔠</button>
+    <button onclick="openThemeCtrl()">🎨</button>
+    <button onclick="window.print()">🖨️</button>
+    <button onclick="exportPNG()">🖼️ PNG</button>
+    <button onclick="exportPDF()">📄 PDF</button>
+    <button onclick="exportBooklet()">📖 পুস্তিকা</button>
+    <button onclick="backupJSON()">💾 ব্যাকআপ</button>
+    <button onclick="document.getElementById('restoreFile').click()">📤 রিস্টোর</button>
+    <button onclick="document.getElementById('csvFile').click()">📥 CSV</button>
+    <button onclick="toggleDark()">🌙</button>
+    <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreJSON(event)">
+    <input type="file" id="csvFile" accept=".csv,.xlsx" style="display:none" onchange="importCSV(event)">
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="sidebar">
+    <h3>➕ নতুন ব্যক্তি</h3>
+    <label>নাম *</label><input id="fName">
+    <label>ডাকনাম</label><input id="fNickname">
+    <label>লিঙ্গ</label>
+    <select id="fGender"><option value="male">পুরুষ</option><option value="female">মহিলা</option></select>
+    <label>পিতা</label><select id="fFather"><option value="">—</option></select>
+    <label>মাতা</label><select id="fMother"><option value="">—</option></select>
+    <label>স্ত্রী/স্বামী</label><select id="fSpouse"><option value="">—</option></select>
+    <label>জন্মতারিখ</label><input id="fBirth" type="date">
+    <label>মৃত্যু তারিখ</label><input id="fDeath" type="date">
+    <label>বিবাহের তারিখ</label><input id="fMarriage" type="date">
+    <label>জন্মস্থান</label><input id="fBirthPlace">
+    <label>অক্ষাংশ (lat)</label><input id="fLat">
+    <label>দ্রাঘিমাংশ (lng)</label><input id="fLng">
+    <label>পেশা</label><input id="fOccupation">
+    <label>মৃত্যুর কারণ</label><input id="fDeathCause">
+    <label>ছবি</label>
+    <input id="fPhotoFile" type="file" accept="image/*" onchange="handlePhotoUpload(event,'fPhotoPreview')">
+    <img id="fPhotoPreview" class="photo-preview" style="display:none">
+    <label>ট্যাগ (কমা দিয়ে)</label><input id="fTags">
+    <label>ব্যাজ (কমা দিয়ে)</label><input id="fBadges">
+    <label>জীবনী</label><textarea id="fBio"></textarea>
+    <button onclick="addPerson()">✅ যোগ করুন</button>
+    <div class="divider"></div>
+    <button class="secondary" onclick="exportJSON()">💾 JSON ডাউনলোড</button>
+    <button class="danger" onclick="resetAll()">🗑️ সব মুছে ফেলুন</button>
+  </aside>
+
+  <main id="main">
+    <div id="searchBar">
+      <input id="searchInput" placeholder="🔍 নাম..." oninput="highlightSearch()">
+      <button onclick="fitToScreen()">রিসেট</button>
+    </div>
+
+    <div id="treeView" class="view active">
+      <svg id="treeSvg" width="100%" height="100%"></svg>
+      <div id="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#90cdf4"></div>পুরুষ</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fbb6ce"></div>মহিলা</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e2e8f0; border-style:dashed"></div>মৃত</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#38a169"></div>আমি/বংশধর</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#d69e2e"></div>পূর্বপুরুষ</div>
+      </div>
+    </div>
+
+    <div id="timelineView" class="view"><div class="page" id="timelineContent"></div></div>
+    <div id="birthdayView" class="view"><div class="page" id="birthdayContent"></div></div>
+    <div id="statsView" class="view"><div class="page" id="statsContent"></div></div>
+    <div id="storyView" class="view"><div class="page">
+      <h2>📖 পারিবারিক গল্প</h2>
+      <div class="story-toolbar"><button onclick="addStory()">➕ নতুন গল্প</button></div>
+      <div id="storyContent"></div>
+    </div></div>
+    <div id="mapView" class="view"><div class="page">
+      <h2>🗺️ জন্মস্থানের মানচিত্র</h2><div id="map"></div>
+    </div></div>
+    <div id="quizView" class="view"><div class="page">
+      <h2 style="text-align:center">🎓 বংশ কুইজ</h2>
+      <div id="quizContent"></div>
+    </div></div>
+
+    <div id="relationBox" class="relation-box" style="position:absolute; bottom:8px; right:8px; display:none; max-width:300px; z-index:20;">
+      <h4 style="margin:0 0 4px; color:var(--primary); font-size:12px;">🔍 সম্পর্ক</h4>
+      <select id="relPerson1"><option value="">— ১ —</option></select>
+      <select id="relPerson2"><option value="">— ২ —</option></select>
+      <div class="result" id="relResult">দুজনকে নির্বাচন করুন</div>
+      <button style="margin-top:5px; width:100%; padding:5px; background:#38a169; color:white; border:none; border-radius:5px; cursor:pointer; font-family:inherit; font-size:11px;" onclick="highlightLineage()">🧬 বংশের পথ</button>
+    </div>
+  </main>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <h3>✏️ সম্পাদনা</h3>
+    <input type="hidden" id="eId">
+    <label>নাম *</label><input id="eName">
+    <label>ডাকনাম</label><input id="eNickname">
+    <label>লিঙ্গ</label>
+    <select id="eGender"><option value="male">পুরুষ</option><option value="female">মহিলা</option></select>
+    <label>পিতা</label><select id="eFather"><option value="">—</option></select>
+    <label>মাতা</label><select id="eMother"><option value="">—</option></select>
+    <label>স্ত্রী/স্বামী</label><select id="eSpouse"><option value="">—</option></select>
+    <label>জন্মতারিখ</label><input id="eBirth" type="date">
+    <label>মৃত্যু তারিখ</label><input id="eDeath" type="date">
+    <label>বিবাহের তারিখ</label><input id="eMarriage" type="date">
+    <label>জন্মস্থান</label><input id="eBirthPlace">
+    <label>অক্ষাংশ</label><input id="eLat">
+    <label>দ্রাঘিমাংশ</label><input id="eLng">
+    <label>পেশা</label><input id="eOccupation">
+    <label>মৃত্যুর কারণ</label><input id="eDeathCause">
+    <label>ছবি</label>
+    <input id="ePhotoFile" type="file" accept="image/*" onchange="handlePhotoUpload(event,'ePhotoPreview')">
+    <img id="ePhotoPreview" class="photo-preview" style="display:none">
+    <label>ট্যাগ</label><input id="eTags">
+    <label>ব্যাজ</label><input id="eBadges">
+    <label>জীবনী</label><textarea id="eBio"></textarea>
+    <div style="margin-top:8px;">
+      <h4 style="margin:0 0 4px; font-size:12px; color:var(--primary);">🎙️ ভয়েস নোট</h4>
+      <div class="voice-controls">
+        <button class="voice-btn" id="voiceRecordBtn" onclick="toggleRecord()">● রেকর্ডিং</button>
+        <audio id="voicePlayer" controls style="max-width:100%"></audio>
+      </div>
+    </div>
+    <div style="margin-top:8px;">
+      <h4 style="margin:0 0 4px; font-size:12px; color:var(--primary);">📆 ঘটনা</h4>
+      <div id="eEvents" style="font-size:12px;"></div>
+      <button onclick="addEvent()" style="margin-top:4px; padding:4px 8px; background:#38a169; color:white; border:none; border-radius:4px; cursor:pointer; font-family:inherit; font-size:11px;">➕ ঘটনা</button>
+    </div>
+    <div class="modal-btns">
+      <button class="save" onclick="saveEdit()">✅ সেভ</button>
+      <button class="cancel" onclick="closeEdit()">❌ বাতিল</button>
+      <button class="copy" onclick="copyPerson()">📋 কপি</button>
+      <button class="qr" onclick="showQR()">🔗 QR</button>
+      <button class="del" onclick="deletePerson()">🗑️ ডিলিট</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="qrModal">
+  <div class="modal" style="max-width:380px;">
+    <h3>🔗 QR কোড</h3>
+    <div class="qr-container" id="qrContainer"></div>
+    <div class="modal-btns"><button class="cancel" onclick="closeModal('qrModal')">বন্ধ</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="meModal">
+  <div class="modal" style="max-width:380px;">
+    <h3>🧭 আপনি কে?</h3>
+    <select id="meSelect"><option value="">—</option></select>
+    <div class="modal-btns">
+      <button class="save" onclick="applyMe()">✅ প্রয়োগ</button>
+      <button class="cancel" onclick="closeModal('meModal')">❌ বাতিল</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="fontModal">
+  <div class="modal" style="max-width:300px;">
+    <h3>🔠 ফন্ট সাইজ</h3>
+    <div style="display:flex; gap:8px; justify-content:center; margin:12px 0;">
+      <button onclick="changeFont(-0.1)" style="padding:10px 18px; font-size:18px; background:var(--primary); color:white; border:none; border-radius:6px; cursor:pointer;">A−</button>
+      <button onclick="changeFont(0.1)" style="padding:10px 18px; font-size:18px; background:var(--primary); color:white; border:none; border-radius:6px; cursor:pointer;">A+</button>
+    </div>
+    <div class="modal-btns"><button class="cancel" onclick="closeModal('fontModal')">বন্ধ</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="themeModal">
+  <div class="modal" style="max-width:320px;">
+    <h3>🎨 থিম</h3>
+    <div style="display:flex; gap:8px; justify-content:center; margin:12px 0; flex-wrap:wrap;">
+      <button onclick="setTheme('')" style="padding:10px 14px; background:#2c7be5; color:white; border:none; border-radius:6px; cursor:pointer;">নীল</button>
+      <button onclick="setTheme('theme-green')" style="padding:10px 14px; background:#38a169; color:white; border:none; border-radius:6px; cursor:pointer;">সবুজ</button>
+      <button onclick="setTheme('theme-brown')" style="padding:10px 14px; background:#8b5e3c; color:white; border:none; border-radius:6px; cursor:pointer;">বাদামি</button>
+      <button onclick="setTheme('theme-pink')" style="padding:10px 14px; background:#d53f8c; color:white; border:none; border-radius:6px; cursor:pointer;">গোলাপি</button>
+    </div>
+    <div class="modal-btns"><button class="cancel" onclick="closeModal('themeModal')">বন্ধ</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+window.FAMILY_TREE_CONFIG = {
+  SUPABASE_URL: 'https://zfibkedpysugbvthhazg.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_6MvBiXGD1iNYQ55L_evD_g_cofxyT'
+};
+</script>
+<script>
+/* ============================================================
+   ⚙️  SUPABASE কনফিগারেশন — এখানে আপনার মান বসান
+   ============================================================ */
+const SUPABASE_URL = window.FAMILY_TREE_CONFIG?.SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = window.FAMILY_TREE_CONFIG?.SUPABASE_ANON_KEY || '';
+const supabaseReady = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase?.createClient);
+const supabaseClient = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+}) : null;
+
+async function authenticateUser() {
+  if (!supabaseReady) return toast('প্রথমে Supabase কনফিগারেশন যোগ করুন');
+  const email = prompt('আপনার ইমেইল ঠিকানা:'); if (!email) return;
+  const password = prompt('পাসওয়ার্ড (নতুন হলে Sign up-ও চেষ্টা হবে):'); if (!password) return;
+  let result = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (result.error && /invalid login credentials/i.test(result.error.message)) {
+    const create = confirm('লগইন ব্যর্থ। এই ইমেইলে নতুন অ্যাকাউন্ট তৈরি করবেন?');
+    if (create) result = await supabaseClient.auth.signUp({ email, password });
+  }
+  if (result.error) return toast('অথেন্টিকেশন ব্যর্থ: ' + result.error.message);
+  toast('অ্যাকাউন্ট সংযুক্ত হয়েছে'); await loadPeople(); await loadStories(); renderStories();
+}
+async function signOutUser() {
+  if (!supabaseReady) return;
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) return toast(error.message);
+  people = []; stories = []; renderAll(); toast('লগআউট হয়েছে');
+}
+
+/* ============ State ============ */
+let people = [];
+let stories = [];
+let meId = localStorage.getItem('meIdUltimate') || '';
+let selectedLineage = [];
+
+function byId(id) { return people.find(p => p.id === id); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+
+/* ============ Supabase Data Loading ============ */
+async function loadPeople() {
+  if (!supabaseReady) { document.getElementById('loading').classList.add('hide'); toast('Supabase URL ও anon key সেট করুন'); return; }
+  let sessionData;
+  try {
+    const sessionResult = await Promise.race([
+      supabaseClient.auth.getSession(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Supabase session timeout')), 10000))
+    ]);
+    sessionData = sessionResult.data;
+  } catch (err) {
+    console.error('Supabase session check failed:', err);
+    document.getElementById('loading').classList.add('hide');
+    toast('Supabase সংযোগে সমস্যা হচ্ছে। ইন্টারনেট ও Supabase URL পরীক্ষা করুন।');
+    return;
+  }
+  if (!sessionData?.session) { people = []; renderAll(); document.getElementById('loading').classList.add('hide'); return; }
+  document.getElementById('loading').classList.remove('hide');
+  const { data, error } = await supabaseClient
+    .from('people')
+    .select('*')
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    console.error('লোড ব্যর্থ:', error);
+    toast('ডেটা লোড ব্যর্থ: ' + error.message);
+    document.getElementById('loading').classList.add('hide');
+    return;
+  }
+
+  people = data.map(p => ({
+    id: p.id,
+    _n: parseInt(String(p.id).replace('p', '')) || 0,
+    name: p.name,
+    nickname: p.nickname || '',
+    gender: p.gender,
+    fatherId: p.father_id,
+    motherId: p.mother_id,
+    spouseId: p.spouse_id,
+    birthDate: p.birth_date || '',
+    deathDate: p.death_date || '',
+    marriageDate: p.marriage_date || '',
+    birthPlace: p.birth_place || '',
+    lat: p.lat, lng: p.lng,
+    occupation: p.occupation || '',
+    deathCause: p.death_cause || '',
+    photo: p.photo || '',
+    tags: p.tags || [],
+    badges: p.badges || [],
+    bio: p.bio || '',
+    events: p.events || [],
+    pinned: p.pinned || false
+  }));
+
+  document.getElementById('loading').classList.add('hide');
+  renderAll();
+}
+
+async function loadStories() {
+  if (!supabaseReady) { stories = []; return; }
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  if (!sessionData.session) { stories = []; return; }
+  const { data, error } = await supabaseClient
+    .from('stories')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) { console.error('গল্প লোড ব্যর্থ:', error); return; }
+  stories = data || [];
+}
+
+/* ============ Photo Upload (Base64) ============ */
+function handlePhotoUpload(e, previewId) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const size = 200;
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const min = Math.min(img.width, img.height);
+      const sx = (img.width - min) / 2, sy = (img.height - min) / 2;
+      ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      const preview = document.getElementById(previewId);
+      preview.src = dataUrl; preview.style.display = 'block';
+      preview.dataset.dataUrl = dataUrl;
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ============ Add Person ============ */
+async function addPerson() {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  const { data: auth } = await supabaseClient.auth.getUser(); if (!auth.user) return toast('আগে লগইন করুন');
+  const name = document.getElementById('fName').value.trim();
+  if (!name) { toast('নাম দিন'); return; }
+  const preview = document.getElementById('fPhotoPreview');
+  const newId = 'p' + Date.now();
+
+  const newPerson = {
+    id: newId,
+    name: name,
+    nickname: document.getElementById('fNickname').value,
+    gender: document.getElementById('fGender').value,
+    father_id: document.getElementById('fFather').value || null,
+    mother_id: document.getElementById('fMother').value || null,
+    spouse_id: document.getElementById('fSpouse').value || null,
+    birth_date: document.getElementById('fBirth').value || null,
+    death_date: document.getElementById('fDeath').value || null,
+    marriage_date: document.getElementById('fMarriage').value || null,
+    birth_place: document.getElementById('fBirthPlace').value,
+    lat: parseFloat(document.getElementById('fLat').value) || null,
+    lng: parseFloat(document.getElementById('fLng').value) || null,
+    occupation: document.getElementById('fOccupation').value,
+    death_cause: document.getElementById('fDeathCause').value,
+    photo: preview.dataset.dataUrl || '',
+    tags: document.getElementById('fTags').value.split(',').map(s => s.trim()).filter(Boolean),
+    badges: document.getElementById('fBadges').value.split(',').map(s => s.trim()).filter(Boolean),
+    bio: document.getElementById('fBio').value,
+    events: []
+  };
+
+  const { error } = await supabaseClient.from('people').insert(newPerson);
+  if (error) { console.error(error); toast('যোগ ব্যর্থ: ' + error.message); return; }
+
+  // symmetric spouse
+  const spId = newPerson.spouse_id;
+  if (spId) {
+    await supabaseClient.from('people').update({ spouse_id: newId }).eq('id', spId);
+  }
+
+  clearForm();
+  await loadPeople();
+  toast('যোগ হয়েছে ✅');
+}
+
+function clearForm() {
+  ['fName','fNickname','fBirth','fDeath','fMarriage','fBirthPlace','fLat','fLng',
+   'fOccupation','fDeathCause','fTags','fBadges','fBio','fSpouse'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  ['fFather','fMother'].forEach(id => document.getElementById(id).value = '');
+  const p = document.getElementById('fPhotoPreview');
+  p.style.display = 'none'; p.dataset.dataUrl = '';
+}
+
+/* ============ Dropdowns ============ */
+function populateDropdown(selectId, excludeId = null) {
+  const sel = document.getElementById(selectId); if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = '<option value="">—</option>';
+  people.filter(p => p.id !== excludeId).forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name + (p.nickname ? ' (' + p.nickname + ')' : '');
+    sel.appendChild(o);
+  });
+  sel.value = current || '';
+}
+function refreshAllDropdowns() {
+  populateDropdown('fFather'); populateDropdown('fMother'); populateDropdown('fSpouse');
+  populateDropdown('eFather'); populateDropdown('eMother'); populateDropdown('eSpouse');
+  populateDropdown('relPerson1'); populateDropdown('relPerson2');
+  const me = document.getElementById('meSelect');
+  if (me) {
+    me.innerHTML = '<option value="">—</option>';
+    people.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.name;
+      me.appendChild(o);
+    });
+    me.value = meId || '';
+  }
+}
+
+/* ============ Ancestors / Descendants / Generation ============ */
+function getAncestors(id) {
+  const result = [], seen = new Set([id]), queue = [{ id, depth: 0 }];
+  while (queue.length) {
+    const current = queue.shift();
+    const person = byId(current.id); if (!person) continue;
+    for (const parentId of [person.fatherId, person.motherId].filter(Boolean)) {
+      if (seen.has(parentId)) continue;
+      seen.add(parentId); result.push(parentId); queue.push({ id: parentId, depth: current.depth + 1 });
+    }
+  }
+  return result;
+}
+function getDescendants(id) {
+  const result = [], seen = new Set([id]), queue = [id];
+  while (queue.length) {
+    const parentId = queue.shift();
+    people.filter(p => p.fatherId === parentId || p.motherId === parentId).forEach(child => {
+      if (seen.has(child.id)) return;
+      seen.add(child.id); result.push(child.id); queue.push(child.id);
+    });
+  }
+  return result;
+}
+function getGeneration(id) {
+  let cur = byId(id); if (!cur) return 1;
+  const queue = [{ person: cur, depth: 1 }], seen = new Set();
+  while (queue.length) {
+    const item = queue.shift(); if (seen.has(item.person.id)) continue; seen.add(item.person.id);
+    const parents = [item.person.fatherId, item.person.motherId].filter(Boolean).map(byId).filter(Boolean);
+    if (!parents.length) return item.depth;
+    parents.forEach(parent => queue.push({ person: parent, depth: item.depth + 1 }));
+  }
+  return 1;
+}
+function getAge(p) {
+  if (!p.birthDate) return null;
+  const birth = new Date(p.birthDate);
+  const end = p.deathDate ? new Date(p.deathDate) : new Date();
+  let age = end.getFullYear() - birth.getFullYear();
+  const m = end.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && end.getDate() < birth.getDate())) age--;
+  return age;
+}
+
+/* ============ Tree Rendering ============ */
+let zoomBehavior;
+function buildHierarchy() {
+  // A child with both parents is rendered beneath both branches. This intentionally
+  // duplicates the visual node (same person ID) because D3 tree is a tree, not a DAG.
+  const validParentIds = p => [p.fatherId, p.motherId].filter(id => id && byId(id));
+  const roots = people.filter(p => validParentIds(p).length === 0);
+  const rootIds = new Set(roots.map(p => p.id));
+  if (!roots.length && people.length) roots.push(people[0]);
+  function cloneBranch(person, path) {
+    const nextPath = new Set(path); nextPath.add(person.id);
+    const children = people.filter(child => child.fatherId === person.id || child.motherId === person.id)
+      .filter(child => !nextPath.has(child.id))
+      .map(child => cloneBranch(child, nextPath));
+    return { ...person, children };
+  }
+  const forest = roots.map(root => cloneBranch(root, new Set()));
+  // Preserve disconnected/cyclic records instead of silently hiding them.
+  const visible = new Set();
+  (function mark(nodes) { nodes.forEach(n => { visible.add(n.id); mark(n.children || []); }); })(forest);
+  people.filter(p => !visible.has(p.id) && !rootIds.has(p.id)).forEach(p => forest.push(cloneBranch(p, new Set())));
+  return { name: '__root__', virtual: true, children: forest };
+}
+
+function renderTree() {
+  const svg = d3.select('#treeSvg'); svg.selectAll('*').remove();
+  if (!people.length) {
+    svg.append('text').attr('x', 50).attr('y', 80).attr('fill', '#a0aec0')
+      .style('font-size', '15px').text('👈 প্রথম ব্যক্তি যোগ করুন');
+    return;
+  }
+  const width = Math.max(1300, people.length * 170);
+  const height = Math.max(800, people.length * 90);
+  const g = svg.append('g');
+  const treeLayout = d3.tree().size([width - 200, height - 180]);
+  const rootNode = d3.hierarchy(buildHierarchy());
+  treeLayout(rootNode);
+
+  const ancestors = meId ? getAncestors(meId) : [];
+  const descendants = meId ? getDescendants(meId) : [];
+  const lineageSet = new Set(selectedLineage);
+
+  g.selectAll('.link').data(rootNode.links()).enter().append('path')
+    .attr('class', d => 'link' + (lineageSet.has(d.target.data.id) && lineageSet.has(d.source.data.id) ? ' lineage' : ''))
+    .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+
+  const nodes = g.selectAll('.node').data(rootNode.descendants().filter(d => !d.data.virtual))
+    .enter().append('g')
+    .attr('class', d => {
+      let cls = 'node';
+      if (d.data.id === meId) cls += ' me';
+      else if (ancestors.includes(d.data.id)) cls += ' ancestor';
+      else if (descendants.includes(d.data.id)) cls += ' descendant';
+      return cls;
+    })
+    .attr('transform', d => `translate(${d.x},${d.y})`)
+    .style('cursor', 'pointer')
+    .style('opacity', 0)
+    .on('click', (evt, d) => openEdit(d.data.id));
+
+  nodes.transition().duration(500).style('opacity', 1);
+
+  nodes.append('circle').attr('r', 26)
+    .attr('fill', d => d.data.gender === 'female' ? '#fbb6ce' : '#90cdf4')
+    .attr('stroke', '#4a5568').attr('stroke-width', 1.5);
+
+  nodes.append('text').attr('text-anchor', 'middle').attr('dy', 5)
+    .style('font-size', '16px').style('font-weight', 'bold').style('fill', '#2d3748')
+    .text(d => (d.data.name || '?').charAt(0));
+
+  nodes.append('text').attr('text-anchor', 'middle').attr('dy', 44)
+    .style('font-size', '11px').style('font-weight', '600').style('fill', 'var(--text)')
+    .text(d => d.data.name.length > 16 ? d.data.name.slice(0, 14) + '…' : d.data.name);
+
+  nodes.append('text').attr('text-anchor', 'middle').attr('dy', 57)
+    .style('font-size', '9px').style('fill', 'var(--muted)')
+    .text(d => {
+      const b = d.data.birthDate ? d.data.birthDate.slice(0, 4) : '';
+      const m = d.data.deathDate ? '–' + d.data.deathDate.slice(0, 4) : '';
+      return b || m ? b + m : '';
+    });
+
+  nodes.filter(d => d.data.deathDate).select('circle')
+    .attr('fill', d => d.data.gender === 'female' ? '#e9d8fd' : '#e2e8f0')
+    .attr('stroke-dasharray', '3,2');
+
+  zoomBehavior = d3.zoom().scaleExtent([0.3, 2.5]).on('zoom', evt => g.attr('transform', evt.transform));
+  svg.call(zoomBehavior);
+}
+function fitToScreen() { if (zoomBehavior) d3.select('#treeSvg').transition().duration(500).call(zoomBehavior.transform, d3.zoomIdentity); }
+function highlightSearch() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  d3.selectAll('.node').classed('highlight', d => q && d.data.name.toLowerCase().includes(q));
+}
+
+/* ============ Timeline ============ */
+function renderTimeline() {
+  const c = document.getElementById('timelineContent');
+  c.innerHTML = '<h2>📅 টাইমলাইন</h2>';
+  const sorted = [...people].sort((a, b) => (a.birthDate || '9999').localeCompare(b.birthDate || '9999'));
+  if (!sorted.length) { c.innerHTML += '<p>কোনো ব্যক্তি নেই।</p>'; return; }
+  sorted.forEach(p => {
+    const age = getAge(p);
+    const div = document.createElement('div');
+    div.className = 'card' + (p.gender === 'female' ? ' female' : '') + (p.deathDate ? ' dead' : '');
+    div.innerHTML = `
+      ${p.photo ? '<img src="' + p.photo + '" style="width:50px; height:50px; border-radius:50%; float:left; margin-right:10px; object-fit:cover;">' : ''}
+      <h4>${escapeHtml(p.name)} ${p.nickname ? '(' + escapeHtml(p.nickname) + ')' : ''} ${p.deathDate ? '🕊️' : ''}</h4>
+      <small>${p.birthDate ? 'জন্ম: ' + p.birthDate : ''}${p.deathDate ? ' • মৃত্যু: ' + p.deathDate : ''}${age !== null ? ' • বয়স: ' + age + ' বছর' : ''}${p.birthPlace ? ' • ' + escapeHtml(p.birthPlace) : ''}</small>
+      ${p.bio ? '<p>' + escapeHtml(p.bio) + '</p>' : ''}
+      ${p.badges?.length ? '<div class="tags">' + p.badges.map(b => '<span class="badge">🏆 ' + escapeHtml(b) + '</span>').join('') + '</div>' : ''}
+    `;
+    div.onclick = () => openEdit(p.id);
+    c.appendChild(div);
+  });
+}
+
+/* ============ Birthday ============ */
+function renderBirthday() {
+  const c = document.getElementById('birthdayContent');
+  const today = new Date();
+  const ts = String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  const b = people.filter(p => p.birthDate && p.birthDate.slice(5) === ts);
+  const d = people.filter(p => p.deathDate && p.deathDate.slice(5) === ts);
+  const month = ts.slice(0, 2);
+  const ub = people.filter(p => p.birthDate && p.birthDate.slice(5, 7) === month && !p.deathDate);
+  const ud = people.filter(p => p.deathDate && p.deathDate.slice(5, 7) === month);
+
+  c.innerHTML = `<h2>🎂 জন্মদিন ও মৃত্যুবার্ষিকী</h2>
+    <div class="bday-section">
+      <div class="bday-box"><h3>🎉 আজকের জন্মদিন</h3>
+        ${b.length ? b.map(p => `<div class="item">${escapeHtml(p.name)} — ${getAge(p)} বছর 🎂</div>`).join('') : '<div class="item" style="color:var(--muted)">কেউ নেই</div>'}
+      </div>
+      <div class="bday-box"><h3>🕊️ আজকের মৃত্যুবার্ষিকী</h3>
+        ${d.length ? d.map(p => `<div class="item">${escapeHtml(p.name)} 🕊️</div>`).join('') : '<div class="item" style="color:var(--muted)">কেউ নেই</div>'}
+      </div>
+    </div>
+    <div class="bday-box"><h3>📅 এই মাসে</h3>
+      ${ub.map(p => `<div class="item">🎂 ${escapeHtml(p.name)} — ${p.birthDate}</div>`).join('')}
+      ${ud.map(p => `<div class="item">🕊️ ${escapeHtml(p.name)} — ${p.deathDate}</div>`).join('')}
+      ${!ub.length && !ud.length ? '<div class="item" style="color:var(--muted)">এই মাসে কিছু নেই</div>' : ''}
+    </div>`;
+}
+
+/* ============ Stats ============ */
+function renderStats() {
+  const c = document.getElementById('statsContent');
+  const total = people.length;
+  const male = people.filter(p => p.gender === 'male').length;
+  const female = people.filter(p => p.gender === 'female').length;
+  const alive = people.filter(p => !p.deathDate).length;
+  const dead = people.filter(p => p.deathDate).length;
+  const gens = new Set(people.map(p => getGeneration(p)));
+  const ages = people.map(p => getAge(p)).filter(a => a !== null && a >= 0);
+  const maxAge = ages.length ? Math.max(...ages) : 0;
+  const avgAge = ages.length ? Math.round(ages.reduce((a, b) => a + b, 0) / ages.length) : 0;
+
+  c.innerHTML = `<h2>📊 পরিসংখ্যান</h2>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-num">${total}</div><div class="stat-label">মোট</div></div>
+      <div class="stat-box"><div class="stat-num">${male}</div><div class="stat-label">পুরুষ</div></div>
+      <div class="stat-box"><div class="stat-num">${female}</div><div class="stat-label">মহিলা</div></div>
+      <div class="stat-box"><div class="stat-num">${alive}</div><div class="stat-label">জীবিত</div></div>
+      <div class="stat-box"><div class="stat-num">${dead}</div><div class="stat-label">মৃত</div></div>
+      <div class="stat-box"><div class="stat-num">${gens.size}</div><div class="stat-label">প্রজন্ম</div></div>
+      <div class="stat-box"><div class="stat-num">${avgAge}</div><div class="stat-label">গড় বয়স</div></div>
+      <div class="stat-box"><div class="stat-num">${maxAge}</div><div class="stat-label">সর্বোচ্চ</div></div>
+    </div>
+    <div style="background:var(--card); border-radius:8px; padding:16px; margin-top:10px;">
+      <canvas id="genChart"></canvas>
+    </div>`;
+
+  const genData = {};
+  people.forEach(p => { const g = getGeneration(p); genData[g] = (genData[g] || 0) + 1; });
+  const ctx = document.getElementById('genChart');
+  if (ctx && window.Chart) {
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(genData).map(g => 'প্রজন্ম ' + g),
+        datasets: [{ label: 'সদস্য', data: Object.values(genData), backgroundColor: '#2c7be5' }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+  }
+}
+
+/* ============ Stories ============ */
+function renderStories() {
+  const c = document.getElementById('storyContent');
+  if (!stories.length) { c.innerHTML = '<p style="color:var(--muted)">কোনো গল্প নেই।</p>'; return; }
+  c.innerHTML = stories.map(s => `
+    <div class="story-item">
+      <h4>${escapeHtml(s.title)}</h4>
+      <div class="story-meta">${new Date(s.created_at).toLocaleDateString('bn-BD')} ${s.author ? '• ' + escapeHtml(s.author) : ''}</div>
+      <p style="margin:5px 0 0; font-size:12.5px;">${escapeHtml(s.body)}</p>
+    </div>`).join('');
+}
+async function addStory() {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  const { data: auth } = await supabaseClient.auth.getUser(); if (!auth.user) return toast('আগে লগইন করুন');
+  const title = prompt('শিরোনাম:'); if (!title) return;
+  const body = prompt('গল্প:'); if (!body) return;
+  const author = prompt('লেখক:') || '';
+  const { error } = await supabaseClient.from('stories').insert({ title, body, author, tree_name: 'default' });
+  if (error) { toast('ব্যর্থ: ' + error.message); return; }
+  await loadStories(); renderStories(); toast('যোগ হয়েছে ✅');
+}
+
+/* ============ Map ============ */
+let mapInstance = null;
+function renderMap() {
+  if (!window.L) { toast('মানচিত্র লোড হয়নি'); return; }
+  if (!mapInstance) {
+    mapInstance = L.map('map').setView([23.8103, 90.4125], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(mapInstance);
+  }
+  mapInstance.eachLayer(l => { if (l instanceof L.Marker) mapInstance.removeLayer(l); });
+  const withCoords = people.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && p.lat !== null && p.lng !== null);
+  if (!withCoords.length) { toast('কোনো অবস্থান নেই'); return; }
+  const bounds = [];
+  withCoords.forEach(p => {
+    L.marker([p.lat, p.lng]).addTo(mapInstance)
+      .bindPopup(`<b>${escapeHtml(p.name)}</b><br>${p.birthPlace || ''}<br>${p.birthDate || ''}`);
+    bounds.push([p.lat, p.lng]);
+  });
+  mapInstance.fitBounds(bounds, { padding: [30, 30] });
+}
+
+/* ============ Quiz ============ */
+function renderQuiz() {
+  const c = document.getElementById('quizContent');
+  if (people.length < 3) { c.innerHTML = '<p style="text-align:center; color:var(--muted)">আরও সদস্য দরকার।</p>'; return; }
+  const questions = generateQuiz();
+  if (!questions.length) { c.innerHTML = '<p style="text-align:center; color:var(--muted)">পর্যাপ্ত তথ্য নেই।</p>'; return; }
+  let current = 0, score = 0;
+  const box = document.createElement('div'); box.className = 'quiz-box';
+  c.innerHTML = ''; c.appendChild(box);
+  (function showQ() {
+    if (current >= questions.length) {
+      box.innerHTML = `<h3>🏆 কুইজ শেষ!</h3><div class="quiz-score">স্কোর: <b>${score}/${questions.length}</b></div>
+        <button class="voice-btn" style="margin-top:10px; width:100%;" onclick="renderQuiz()">🔄 আবার</button>`;
+      return;
+    }
+    const q = questions[current];
+    box.innerHTML = `<h3>প্রশ্ন ${current + 1}/${questions.length}</h3><div class="quiz-q">${escapeHtml(q.text)}</div><div id="qo"></div><div class="quiz-score">স্কোর: ${score}</div>`;
+    const opts = document.getElementById('qo');
+    q.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-opt'; btn.textContent = opt;
+      btn.onclick = () => {
+        if (opt === q.answer) { btn.classList.add('correct'); score++; }
+        else {
+          btn.classList.add('wrong');
+          [...opts.children].forEach(b => { if (b.textContent === q.answer) b.classList.add('correct'); });
+        }
+        [...opts.children].forEach(b => b.disabled = true);
+        setTimeout(() => { current++; showQ(); }, 1200);
+      };
+      opts.appendChild(btn);
+    });
+  })();
+}
+function generateQuiz() {
+  const qs = [];
+  const shuffled = [...people].sort(() => Math.random() - 0.5);
+  for (const p of shuffled) {
+    if (p.fatherId) {
+      const f = byId(p.fatherId);
+      if (f) {
+        const wrong = people.filter(x => x.id !== f.id).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.name);
+        qs.push({ text: `${p.name}-এর পিতার নাম?`, options: shuffle([f.name, ...wrong]), answer: f.name });
+      }
+    }
+    if (qs.length >= 5) break;
+  }
+  return qs;
+}
+function shuffle(a) { return [...a].sort(() => Math.random() - 0.5); }
+
+/* ============ Edit Modal ============ */
+function openEdit(id) {
+  const p = byId(id); if (!p) return;
+  document.getElementById('eId').value = p.id;
+  document.getElementById('eName').value = p.name;
+  document.getElementById('eNickname').value = p.nickname || '';
+  document.getElementById('eGender').value = p.gender;
+  document.getElementById('eBirth').value = p.birthDate || '';
+  document.getElementById('eDeath').value = p.deathDate || '';
+  document.getElementById('eMarriage').value = p.marriageDate || '';
+  document.getElementById('eBirthPlace').value = p.birthPlace || '';
+  document.getElementById('eLat').value = p.lat || '';
+  document.getElementById('eLng').value = p.lng || '';
+  document.getElementById('eOccupation').value = p.occupation || '';
+  document.getElementById('eDeathCause').value = p.deathCause || '';
+  document.getElementById('eTags').value = (p.tags || []).join(', ');
+  document.getElementById('eBadges').value = (p.badges || []).join(', ');
+  document.getElementById('eBio').value = p.bio || '';
+  const preview = document.getElementById('ePhotoPreview');
+  if (p.photo) { preview.src = p.photo; preview.style.display = 'block'; preview.dataset.dataUrl = p.photo; }
+  else { preview.style.display = 'none'; preview.dataset.dataUrl = ''; }
+  refreshAllDropdowns();
+  document.getElementById('eFather').value = p.fatherId || '';
+  document.getElementById('eMother').value = p.motherId || '';
+  document.getElementById('eSpouse').value = p.spouseId || '';
+  loadVoiceNote(p.id);
+  renderEvents(p);
+  openModal('editModal');
+}
+function closeEdit() { closeModal('editModal'); stopRecording(); }
+
+function renderEvents(p) {
+  const box = document.getElementById('eEvents');
+  const events = p.events || [];
+  box.innerHTML = events.map((e, i) => `<div class="event-item"><span class="event-date">${e.date}</span><span style="flex:1">${escapeHtml(e.title)}</span><button onclick="removeEvent(${i})" style="background:none; border:none; color:#e53e3e; cursor:pointer;">✕</button></div>`).join('') || '<p style="color:var(--muted); font-size:11px;">কোনো ঘটনা নেই</p>';
+}
+async function addEvent() {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  const id = document.getElementById('eId').value; const p = byId(id); if (!p) return;
+  const date = prompt('তারিখ (যেমন 1950-01-15):'); if (!date) return;
+  const title = prompt('ঘটনা:'); if (!title) return;
+  if (!p.events) p.events = [];
+  p.events.push({ date, title });
+  await supabaseClient.from('people').update({ events: p.events }).eq('id', id);
+  await loadPeople(); const np = byId(id); renderEvents(np);
+}
+async function removeEvent(i) {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  const id = document.getElementById('eId').value; const p = byId(id); if (!p) return;
+  p.events.splice(i, 1);
+  await supabaseClient.from('people').update({ events: p.events }).eq('id', id);
+  await loadPeople(); const np = byId(id); renderEvents(np);
+}
+
+async function saveEdit() {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  const id = document.getElementById('eId').value; const p = byId(id); if (!p) return;
+  const nm = document.getElementById('eName').value.trim(); if (!nm) { toast('নাম দিন'); return; }
+  const preview = document.getElementById('ePhotoPreview');
+  const updates = {
+    name: nm,
+    nickname: document.getElementById('eNickname').value,
+    gender: document.getElementById('eGender').value,
+    father_id: document.getElementById('eFather').value || null,
+    mother_id: document.getElementById('eMother').value || null,
+    spouse_id: document.getElementById('eSpouse').value || null,
+    birth_date: document.getElementById('eBirth').value || null,
+    death_date: document.getElementById('eDeath').value || null,
+    marriage_date: document.getElementById('eMarriage').value || null,
+    birth_place: document.getElementById('eBirthPlace').value,
+    lat: parseFloat(document.getElementById('eLat').value) || null,
+    lng: parseFloat(document.getElementById('eLng').value) || null,
+    occupation: document.getElementById('eOccupation').value,
+    death_cause: document.getElementById('eDeathCause').value,
+    tags: document.getElementById('eTags').value.split(',').map(s => s.trim()).filter(Boolean),
+    badges: document.getElementById('eBadges').value.split(',').map(s => s.trim()).filter(Boolean),
+    bio: document.getElementById('eBio').value,
+    photo: preview.dataset.dataUrl || ''
+  };
+  const { error } = await supabaseClient.from('people').update(updates).eq('id', id);
+  if (error) { toast('সেভ ব্যর্থ: ' + error.message); return; }
+  if (updates.spouse_id) {
+    await supabaseClient.from('people').update({ spouse_id: id }).eq('id', updates.spouse_id);
+  }
+  closeEdit(); await loadPeople(); toast('সেভ হয়েছে ✅');
+}
+
+async function deletePerson() {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  const id = document.getElementById('eId').value;
+  if (!confirm('মুছে ফেলবেন?')) return;
+  const { error } = await supabaseClient.from('people').delete().eq('id', id);
+  if (error) { toast('ব্যর্থ: ' + error.message); return; }
+  // clean references
+  people.forEach(async p => {
+    if (p.fatherId === id) await supabaseClient.from('people').update({ father_id: null }).eq('id', p.id);
+    if (p.motherId === id) await supabaseClient.from('people').update({ mother_id: null }).eq('id', p.id);
+    if (p.spouseId === id) await supabaseClient.from('people').update({ spouse_id: null }).eq('id', p.id);
+  });
+  closeEdit(); await loadPeople(); toast('মুছে ফেলা হয়েছে');
+}
+
+function copyPerson() {
+  const id = document.getElementById('eId').value; const p = byId(id); if (!p) return;
+  const text = `${p.name}${p.nickname ? ' (' + p.nickname + ')' : ''}\n` +
+    `${p.birthDate ? 'জন্ম: ' + p.birthDate : ''}${p.deathDate ? '\nমৃত্যু: ' + p.deathDate : ''}\n` +
+    `${p.birthPlace ? 'স্থান: ' + p.birthPlace : ''}${p.occupation ? '\nপেশা: ' + p.occupation : ''}\n` +
+    `${p.bio ? '\n' + p.bio : ''}`;
+  navigator.clipboard.writeText(text).then(() => toast('কপি হয়েছে 📋'));
+}
+
+/* ============ Voice ============ */
+let mediaRecorder = null, recordedChunks = [], recordingTargetId = null, db = null;
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (db) return resolve(db);
+    const req = indexedDB.open('familyTreeVoice', 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('voices')) d.createObjectStore('voices', { keyPath: 'id' });
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = reject;
+  });
+}
+async function saveVoice(id, blob) {
+  const d = await openDB();
+  return new Promise((res, rej) => {
+    const tx = d.transaction('voices', 'readwrite');
+    tx.objectStore('voices').put({ id, blob, date: Date.now() });
+    tx.oncomplete = res; tx.onerror = rej;
+  });
+}
+async function getVoice(id) {
+  const d = await openDB();
+  return new Promise((res, rej) => {
+    const tx = d.transaction('voices', 'readonly');
+    const req = tx.objectStore('voices').get(id);
+    req.onsuccess = () => res(req.result);
+    req.onerror = rej;
+  });
+}
+function toggleRecord() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') { stopRecording(); return; }
+  startRecording();
+}
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    recordedChunks = [];
+    recordingTargetId = document.getElementById('eId').value;
+    mediaRecorder.ondataavailable = e => { if (e.data.size) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+      if (recordingTargetId && blob.size) { await saveVoice(recordingTargetId, blob); loadVoiceNote(recordingTargetId); }
+      stream.getTracks().forEach(t => t.stop());
+    };
+    mediaRecorder.start();
+    const btn = document.getElementById('voiceRecordBtn');
+    btn.classList.add('recording'); btn.textContent = '■ বন্ধ';
+  } catch (e) { toast('মাইক অ্যাক্সেস নেই: ' + e.message); }
+}
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    const btn = document.getElementById('voiceRecordBtn');
+    if (btn) { btn.classList.remove('recording'); btn.textContent = '● রেকর্ডিং'; }
+  }
+}
+async function loadVoiceNote(pid) {
+  const player = document.getElementById('voicePlayer');
+  const btn = document.getElementById('voiceRecordBtn');
+  if (player) { player.style.display = 'none'; player.src = ''; }
+  if (btn) { btn.classList.remove('recording'); btn.textContent = '● রেকর্ডিং'; }
+  const v = await getVoice(pid);
+  if (v && v.blob) { player.src = URL.createObjectURL(v.blob); player.style.display = 'block'; }
+}
+
+/* ============ QR ============ */
+function showQR() {
+  const id = document.getElementById('eId').value; const p = byId(id); if (!p) return;
+  const container = document.getElementById('qrContainer'); container.innerHTML = '';
+  const url = `${location.origin}${location.pathname}#person=${id}`;
+  new QRCode(container, { text: url, width: 180, height: 180 });
+  openModal('qrModal');
+}
+
+/* ============ Me ============ */
+function openMeSelector() { refreshAllDropdowns(); openModal('meModal'); }
+function applyMe() {
+  meId = document.getElementById('meSelect').value;
+  localStorage.setItem('meIdUltimate', meId);
+  closeModal('meModal'); renderTree(); toast('হাইলাইট হয়েছে 🧭');
+}
+
+/* ============ Relation ============ */
+function toggleRelation() {
+  const box = document.getElementById('relationBox');
+  box.style.display = box.style.display === 'block' ? 'none' : 'block';
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'relPerson1' || e.target.id === 'relPerson2') computeRelation();
+});
+function computeRelation() {
+  const id1 = document.getElementById('relPerson1').value;
+  const id2 = document.getElementById('relPerson2').value;
+  const r = document.getElementById('relResult');
+  if (!id1 || !id2) { r.textContent = 'দুজনকে নির্বাচন করুন'; return; }
+  if (id1 === id2) { r.textContent = 'একই ব্যক্তি'; return; }
+  r.textContent = `${byId(id1).name} ও ${byId(id2).name}: ${describeRelation(id1, id2)}`;
+}
+function ancestorsMap(id) {
+  const map = {}, queue = [{ id, dist: 0 }], visited = new Set([id]);
+  while (queue.length) {
+    const { id: currentId, dist } = queue.shift();
+    const current = byId(currentId); if (!current) continue;
+    [current.fatherId, current.motherId].filter(Boolean).forEach(parentId => {
+      if (visited.has(parentId)) return;
+      visited.add(parentId); map[parentId] = dist + 1; queue.push({ id: parentId, dist: dist + 1 });
+    });
+  }
+  return map;
+}
+function describeRelation(id1, id2) {
+  const a1 = ancestorsMap(id1), a2 = ancestorsMap(id2);
+  if (a2[id1]) { const d = a2[id1]; return d === 1 ? 'পিতা/মাতা' : d === 2 ? 'দাদা-দাদী/নানা-নানী' : d + ' প্রজন্ম উপরে'; }
+  if (a1[id2]) { const d = a1[id2]; return d === 1 ? 'সন্তান' : d === 2 ? 'নাতি/নাতনি' : d + ' প্রজন্ম নিচে'; }
+  let common = null, d1 = null, d2 = null;
+  for (const [aid, dist] of Object.entries(a1)) {
+    if (a2[aid] !== undefined) {
+      const t = dist + a2[aid];
+      if (!common || t < d1 + d2) { common = aid; d1 = dist; d2 = a2[aid]; }
+    }
+  }
+  if (!common) return 'সম্পর্ক পাওয়া যায়নি';
+  const p1 = byId(id1), p2 = byId(id2);
+  if (d1 === d2) {
+    if (d1 === 1) {
+      if (p1.gender === 'male' && p2.gender === 'male') return 'ভাই';
+      if (p1.gender === 'female' && p2.gender === 'female') return 'বোন';
+      return 'ভাই/বোন';
+    }
+    return d1 === 2 ? 'চাচাতো/মামাতো ভাই-বোন' : `${d1} প্রজন্মের চাচাতো সম্পর্ক`;
+  }
+  if (Math.abs(d1 - d2) === 1) {
+    if (d1 === 1) return p1.gender === 'male' ? 'চাচা/মামা' : 'ফুফু/খালা';
+    if (d2 === 1) return p2.gender === 'male' ? 'চাচা/মামা' : 'ফুফু/খালা';
+  }
+  return `${d1} ও ${d2} প্রজন্ম দূরত্বে সম্পর্কিত`;
+}
+function pathToAncestor(personId, ancestorId) {
+  const queue = [personId], previous = new Map([[personId, null]]);
+  while (queue.length) {
+    const id = queue.shift(); if (id === ancestorId) break;
+    const p = byId(id); if (!p) continue;
+    [p.fatherId, p.motherId].filter(Boolean).forEach(parentId => {
+      if (!previous.has(parentId)) { previous.set(parentId, id); queue.push(parentId); }
+    });
+  }
+  if (!previous.has(ancestorId)) return [];
+  const path = []; let cur = ancestorId;
+  while (cur !== null) { path.push(cur); cur = previous.get(cur); }
+  return path;
+}
+function highlightLineage() {
+  const id1 = document.getElementById('relPerson1').value;
+  const id2 = document.getElementById('relPerson2').value;
+  if (!id1 || !id2) { toast('দুজনকে নির্বাচন করুন'); return; }
+  const a1 = ancestorsMap(id1), a2 = ancestorsMap(id2);
+  let common = null, best = Infinity;
+  for (const [aid, dist] of Object.entries(a1)) {
+    if (a2[aid] !== undefined && dist + a2[aid] < best) { best = dist + a2[aid]; common = aid; }
+  }
+  selectedLineage = common ? [...new Set([...pathToAncestor(id1, common), ...pathToAncestor(id2, common)])] : [];
+  switchView('tree'); renderTree();
+}
+
+/* ============ Export / Backup ============ */
+async function exportJSON() {
+  const payload = { format: 'bongshoporompa-backup', version: 2, exportedAt: new Date().toISOString(), people, stories };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = 'family-tree-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function backupJSON() { if (!people.length && !stories.length) { toast('ডেটা নেই'); return; } exportJSON(); }
+async function restoreJSON(e) {
+  const file = e.target.files[0]; if (!file) return;
+  if (!supabaseReady) { toast('Supabase কনফিগার করুন'); e.target.value = ''; return; }
+  const { data: auth } = await supabaseClient.auth.getUser(); if (!auth.user) { toast('আগে লগইন করুন'); e.target.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const peopleData = Array.isArray(parsed) ? parsed : parsed.people;
+      const storyData = Array.isArray(parsed) ? [] : (parsed.stories || []);
+      if (!Array.isArray(peopleData)) throw new Error('ভুল ব্যাকআপ ফরম্যাট');
+      if (!confirm(`${peopleData.length} জন ব্যক্তি এবং ${storyData.length}টি গল্প রিস্টোর করবেন?`)) return;
+      const idMap = new Map(peopleData.map(p => [String(p.id), 'p' + crypto.randomUUID().replaceAll('-', '').slice(0, 20)]));
+      const rows = peopleData.map(p => ({
+        id: idMap.get(String(p.id)), name: p.name || '', nickname: p.nickname || '', gender: p.gender || 'male',
+        father_id: idMap.get(String(p.fatherId || p.father_id)) || null,
+        mother_id: idMap.get(String(p.motherId || p.mother_id)) || null,
+        spouse_id: idMap.get(String(p.spouseId || p.spouse_id)) || null,
+        birth_date: p.birthDate || p.birth_date || null, death_date: p.deathDate || p.death_date || null,
+        marriage_date: p.marriageDate || p.marriage_date || null, birth_place: p.birthPlace || p.birth_place || '',
+        lat: p.lat ?? null, lng: p.lng ?? null, occupation: p.occupation || '', death_cause: p.deathCause || p.death_cause || '',
+        photo: p.photo || '', tags: p.tags || [], badges: p.badges || [], bio: p.bio || '', events: p.events || []
+      }));
+      for (let i = 0; i < rows.length; i += 100) {
+        const { error } = await supabaseClient.from('people').insert(rows.slice(i, i + 100));
+        if (error) throw error;
+      }
+      for (const story of storyData) {
+        const { error } = await supabaseClient.from('stories').insert({ title: story.title || 'শিরোনামহীন', body: story.body || '', author: story.author || '', tree_name: story.tree_name || 'default' });
+        if (error) throw error;
+      }
+      await loadPeople(); await loadStories(); renderStories(); toast('রিস্টোর সফল ✅');
+    } catch (err) { console.error(err); toast('রিস্টোর ব্যর্থ: ' + err.message); }
+  };
+  reader.readAsText(file); e.target.value = '';
+}
+
+/* ============ CSV Import ============ */
+function importCSV(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async ev => {
+    try {
+      const data = new Uint8Array(ev.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet);
+      let count = 0;
+      for (const row of rows) {
+        if (!row.name) continue;
+        const newId = 'p' + (Date.now() + Math.floor(Math.random() * 10000) + count);
+        const r = {
+          id: newId,
+          name: String(row.name).trim(),
+          nickname: String(row.nickname || ''),
+          gender: row.gender === 'female' || row.gender === 'মহিলা' ? 'female' : 'male',
+          birth_date: row.birthDate || null,
+          death_date: row.deathDate || null,
+          marriage_date: row.marriageDate || null,
+          birth_place: row.birthPlace || '',
+          lat: parseFloat(row.lat) || null,
+          lng: parseFloat(row.lng) || null,
+          occupation: row.occupation || '',
+          death_cause: row.deathCause || '',
+          photo: '',
+          tags: row.tags ? String(row.tags).split(',').map(s => s.trim()) : [],
+          badges: row.badges ? String(row.badges).split(',').map(s => s.trim()) : [],
+          bio: row.bio || '',
+          events: []
+        };
+        await supabaseClient.from('people').insert(r);
+        count++;
+      }
+      await loadPeople(); toast(count + ' জন যোগ হয়েছে ✅');
+    } catch (err) { toast('CSV ব্যর্থ: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file); e.target.value = '';
+}
+
+/* ============ PNG / PDF / Booklet ============ */
+async function exportPNG() {
+  const svg = document.querySelector('#treeSvg');
+  if (!svg || !people.length) { toast('আগে ট্রি তৈরি করুন'); return; }
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const bbox = svg.getBoundingClientRect();
+  clone.setAttribute('width', bbox.width); clone.setAttribute('height', bbox.height);
+  const svgStr = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([svgStr], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width * 2; canvas.height = img.height * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fafbfc'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    const a = document.createElement('a');
+    a.download = 'family-tree.png'; a.href = canvas.toDataURL('image/png'); a.click();
+  };
+  img.src = url;
+}
+async function exportPDF() {
+  const svg = document.querySelector('#treeSvg');
+  if (!svg || !people.length) { toast('আগে ট্রি তৈরি করুন'); return; }
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const bbox = svg.getBoundingClientRect();
+  clone.setAttribute('width', bbox.width); clone.setAttribute('height', bbox.height);
+  const svgStr = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([svgStr], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width * 2; canvas.height = img.height * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('landscape', 'mm', 'a4');
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    const ratio = Math.min((pw - 10) / img.width, (ph - 20) / img.height);
+    const w = img.width * ratio, h = img.height * ratio;
+    pdf.setFontSize(14); pdf.text('Family Tree', pw / 2, 10, { align: 'center' });
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pw - w) / 2, 15, w, h);
+    pdf.save('family-tree.pdf'); URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+async function exportBooklet() {
+  if (!people.length) { toast('কোনো সদস্য নেই'); return; }
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+  pdf.setFillColor(44, 123, 229); pdf.rect(0, 0, pw, ph, 'F');
+  pdf.setTextColor(255, 255, 255); pdf.setFontSize(28);
+  pdf.text('Family Tree', pw / 2, ph / 2 - 20, { align: 'center' });
+  pdf.setFontSize(14); pdf.text('Family History', pw / 2, ph / 2 + 10, { align: 'center' });
+  const sorted = [...people].sort((a, b) => (a.birthDate || '9999').localeCompare(b.birthDate || '9999'));
+  sorted.forEach(p => {
+    pdf.addPage();
+    pdf.setTextColor(26, 32, 44); pdf.setFontSize(18);
+    pdf.text(p.name + (p.nickname ? ' (' + p.nickname + ')' : ''), 20, 30);
+    pdf.setFontSize(11);
+    let y = 45;
+    if (p.birthDate) { pdf.text('Birth: ' + p.birthDate, 20, y); y += 7; }
+    if (p.deathDate) { pdf.text('Death: ' + p.deathDate, 20, y); y += 7; }
+    if (p.birthPlace) { pdf.text('Place: ' + p.birthPlace, 20, y); y += 7; }
+    if (p.occupation) { pdf.text('Occupation: ' + p.occupation, 20, y); y += 7; }
+    if (p.bio) {
+      pdf.setFontSize(10);
+      const lines = pdf.splitTextToSize(p.bio, pw - 40);
+      pdf.text(lines, 20, y);
+    }
+  });
+  pdf.save('family-booklet.pdf');
+  toast('পুস্তিকা তৈরি ✅');
+}
+
+/* ============ Theme / Font ============ */
+function openFontCtrl() { openModal('fontModal'); }
+function openThemeCtrl() { openModal('themeModal'); }
+function changeFont(delta) {
+  let cur = parseFloat(localStorage.getItem('fontScale') || '1');
+  cur = Math.max(0.8, Math.min(1.5, cur + delta));
+  document.documentElement.style.setProperty('--font-scale', cur);
+  localStorage.setItem('fontScale', cur);
+}
+function setTheme(cls) {
+  document.body.classList.remove('theme-green', 'theme-brown', 'theme-pink');
+  if (cls) document.body.classList.add(cls);
+  localStorage.setItem('theme', cls);
+  closeModal('themeModal');
+}
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('darkMode', document.body.classList.contains('dark') ? '1' : '0');
+}
+
+/* ============ Reset ============ */
+async function resetAll() {
+  if (!supabaseReady) return toast('Supabase কনফিগার করুন');
+  if (!confirm('সব ডেটা স্থায়ীভাবে মুছে ফেলবেন?')) return;
+  const { error } = await supabaseClient.from('people').delete().neq('id', '___nonexistent___');
+  if (error) { toast('ব্যর্থ: ' + error.message); return; }
+  await loadPeople(); toast('সব মুছে ফেলা হয়েছে');
+}
+
+/* ============ View Switch ============ */
+function switchView(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const el = document.getElementById(view + 'View');
+  if (el) el.classList.add('active');
+  ['Tree','Timeline','Birthday','Stats','Story','Map','Quiz'].forEach(n => {
+    const b = document.getElementById('btn' + n);
+    if (b) b.classList.toggle('active', view === n.toLowerCase());
+  });
+  document.getElementById('searchBar').style.display = view === 'tree' ? 'flex' : 'none';
+  if (view === 'tree') renderTree();
+  else if (view === 'timeline') renderTimeline();
+  else if (view === 'birthday') renderBirthday();
+  else if (view === 'stats') renderStats();
+  else if (view === 'story') renderStories();
+  else if (view === 'map') renderMap();
+  else if (view === 'quiz') renderQuiz();
+}
+
+/* ============ Utils ============ */
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+function renderAll() {
+  refreshAllDropdowns(); renderTree(); renderTimeline(); renderBirthday();
+  renderStories(); renderStats();
+}
+
+/* ============ Init ============ */
+const savedTheme = localStorage.getItem('theme') || '';
+if (savedTheme) document.body.classList.add(savedTheme);
+document.documentElement.style.setProperty('--font-scale', localStorage.getItem('fontScale') || '1');
+if (localStorage.getItem('darkMode') === '1') document.body.classList.add('dark');
+
+function handleHash() {
+  const m = location.hash.match(/person=([^&]+)/);
+  if (m) {
+    const p = byId(m[1]);
+    if (p) { switchView('tree'); setTimeout(() => openEdit(p.id), 300); }
+  }
+}
+window.addEventListener('hashchange', handleHash);
+
+async function init() {
+  const loading = document.getElementById('loading');
+  try {
+    if (!supabaseReady) { toast('Supabase সংযোগ প্রস্তুত নেই'); return; }
+    await loadPeople();
+    await loadStories();
+    renderStories();
+    handleHash();
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      if (session) { loadPeople(); loadStories().then(renderStories); }
+      else { people = []; stories = []; renderAll(); }
+    });
+  } catch (err) {
+    console.error('App initialization failed:', err);
+    toast('অ্যাপ চালু করতে সমস্যা হয়েছে: ' + (err.message || err));
+  } finally {
+    loading?.classList.add('hide');
+  }
+}
+init();
+
+/* PWA Service Worker */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
